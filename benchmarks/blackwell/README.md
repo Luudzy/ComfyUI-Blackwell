@@ -15,7 +15,7 @@ $repo = (Get-Location).Path
 $python = "$repo/.venv/Scripts/python.exe"
 $models = 'F:/ComfyUI_windows_portable/ComfyUI/models'
 $workflow = "$repo/benchmarks/blackwell/anima.json"
-git worktree add --detach "$repo/.upstream" blackwell-upstream-2026-12-10
+if (!(Test-Path "$repo/.upstream/main.py")) { git worktree add --detach "$repo/.upstream" blackwell-upstream-2026-12-10 }
 & $python -X utf8 "$repo/benchmarks/blackwell/run.py" --repo "$repo/.upstream" --models $models --workflow $workflow --output "$repo/.blackwell-runs/reference"
 & $python -X utf8 "$repo/benchmarks/blackwell/run.py" --repo $repo --models $models --workflow $workflow --output "$repo/.blackwell-runs/candidate"
 & $python "$repo/benchmarks/blackwell/compare.py" "$repo/.blackwell-runs/reference/report.json" "$repo/.blackwell-runs/candidate/report.json"
@@ -53,3 +53,36 @@ The report verifies that all requested sampler steps occurred.
   PNG metadata. Nonidentical hashes require further numerical and visual review.
   Confirm representative larger images and patched graphs before enabling an
   optimization by default.
+
+
+## Additional workloads and traces
+
+Run `anima-lora.json` to cover model-only LoRA application, `anima-1024.json`
+for a larger Anima workload, or `noobai-xl.json` for the local SDXL-family
+checkpoint. Keep each workload's outputs in a separate directory.
+
+```powershell
+& $python "$repo/benchmarks/blackwell/pcie_probe.py"
+& $python "$repo/benchmarks/blackwell/bf16_linear_probe.py" --profile
+& $python "$repo/benchmarks/blackwell/summarize_trace.py" "$repo/.blackwell-runs/profile/trace-1.json"
+& $python "$repo/benchmarks/blackwell/compare_rope.py" "$repo/.upstream" $repo
+```
+
+The PCIe probe uses pinned buffers and reports decimal GB/s for each direction
+in isolation. Trace kernel groups are inferred from kernel names and durations
+can overlap. The RoPE probe checks floating-point bits and layout across image
+and video inputs, then alternates upstream and candidate timing batches.
+
+
+`anima-vae-roundtrip.json` adds VAE encode and a second decode to the Anima
+workflow. Use it with PyTorch Profiler or Nsight Systems for stage attribution.
+The following compilation probe checks that an SM120 cubin launches on the GPU.
+Run it in a Visual Studio Developer PowerShell with the CUDA Toolkit on PATH.
+
+```powershell
+& $python "$repo/benchmarks/blackwell/attention_probe.py" --dtype bf16
+New-Item -ItemType Directory -Path "$repo/.blackwell-runs" -Force | Out-Null
+nvcc -arch=sm_120 "$repo/benchmarks/blackwell/sm120_probe.cu" -o "$repo/.blackwell-runs/sm120-probe.exe"
+cuobjdump --list-elf "$repo/.blackwell-runs/sm120-probe.exe"
+& "$repo/.blackwell-runs/sm120-probe.exe"
+```

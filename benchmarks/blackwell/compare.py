@@ -24,6 +24,8 @@ def run_key(run):
 
 
 def pairs(reference, candidate):
+    if any(report.get("error") for report in (reference, candidate)):
+        raise ValueError("Cannot compare a failed benchmark report")
     if workload(reference) != workload(candidate):
         raise ValueError("Workflow, model files, runtime, host or ComfyUI options differ")
     runs = [{run_key(run): run for run in report["runs"] if not run["profile"]}
@@ -49,7 +51,11 @@ def compare(reference, candidate):
             "time_reduction_percent": (baseline - replacement) / baseline * 100,
             "pixels_equal": signatures[0] == signatures[1],
         })
-    result = {"reference": reference["commit"], "candidate": candidate["commit"], "paired_runs": results}
+    result = {
+        "reference": reference["commit"], "reference_diff_sha256": reference.get("tracked_diff_sha256"),
+        "candidate": candidate["commit"], "candidate_diff_sha256": candidate.get("tracked_diff_sha256"),
+        "paired_runs": results,
+    }
     for phase in ("process_cold", "process_warm"):
         rows = [row for row in results if row["cache"] == phase]
         if rows:
