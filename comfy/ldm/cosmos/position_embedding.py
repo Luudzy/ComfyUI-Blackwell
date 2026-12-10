@@ -54,6 +54,12 @@ class VideoPositionEmb(nn.Module):
         raise NotImplementedError
 
 
+def _rotation_matrix(angles):
+    cosine = torch.cos(angles)
+    sine = torch.sin(angles)
+    return torch.stack((cosine, -sine, sine, cosine), dim=-1)
+
+
 class VideoRopePosition3DEmb(VideoPositionEmb):
     def __init__(
         self,
@@ -147,9 +153,9 @@ class VideoRopePosition3DEmb(VideoPositionEmb):
         else:
             half_emb_t = torch.outer(seq[:T].to(device=device) / fps * self.base_fps, temporal_freqs)
 
-        half_emb_h = torch.stack([torch.cos(half_emb_h), -torch.sin(half_emb_h), torch.sin(half_emb_h), torch.cos(half_emb_h)], dim=-1)
-        half_emb_w = torch.stack([torch.cos(half_emb_w), -torch.sin(half_emb_w), torch.sin(half_emb_w), torch.cos(half_emb_w)], dim=-1)
-        half_emb_t = torch.stack([torch.cos(half_emb_t), -torch.sin(half_emb_t), torch.sin(half_emb_t), torch.cos(half_emb_t)], dim=-1)
+        half_emb_h = _rotation_matrix(half_emb_h)
+        half_emb_w = _rotation_matrix(half_emb_w)
+        half_emb_t = _rotation_matrix(half_emb_t)
 
         em_T_H_W_D = torch.cat(
             [
