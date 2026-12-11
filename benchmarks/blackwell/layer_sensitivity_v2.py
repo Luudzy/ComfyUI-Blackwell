@@ -262,11 +262,12 @@ def stage_b(runner, dm, store, samples, layers, refs, ckdir):
     return res
 
 
-def main():
+def main():  # noqa: C901
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--stage", default="ab")
-    ap.add_argument("--blocks", default="0-39")
+    ap.add_argument("--unet", default=None, help="diffusion model file; default is the Anima 29B V1 checkpoint")
+    ap.add_argument("--blocks", default="auto")
     ap.add_argument("--roles", default=",".join(ROLES))
     ap.add_argument("--n-cal", type=int, default=12)
     ap.add_argument("--n-val", type=int, default=4)
@@ -274,6 +275,13 @@ def main():
     ap.add_argument("--encode-only", action="store_true")
     ap.add_argument("--restart", action="store_true", help="discard an existing checkpoint with a different identity")
     a = ap.parse_args()
+    global UNET
+    if a.unet:
+        UNET = a.unet
+    if a.blocks == "auto":
+        with safetensors.safe_open(UNET, framework="pt") as sf:
+            nblocks = 1 + max(int(k.split("blocks.")[1].split(".")[0]) for k in sf.keys() if ".blocks." in k)
+        a.blocks = f"0-{nblocks - 1}"
     b0, b1 = map(int, a.blocks.split("-"))
     layers = [f"blocks.{b}.{r}" for b in range(b0, b1 + 1) for r in a.roles.split(",")]
     t0 = time.time()
