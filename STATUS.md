@@ -47,3 +47,10 @@ image, so compare totals and KSampler time, not Detailer time alone.
 - "prepared for dynamic VRAM loading" lines take ~0.1 s and pre-load 77 KB. They do not re-copy the 4 GB.
 - Detailer overhead outside sampling is ~1–2 s per region. The cost is the DiT forward itself.
 - Not done: FP8/NVFP4, torch.compile via Anima Booster, UI responsiveness, adaptive memory budget, LOW VRAM profile.
+
+### Rejected experiments (2026-12-11)
+
+- torch.compile through Anima Booster (torch 2.14.1 + triton, `.venv-exp`): graph breaks on the Comfy Kitchen CUDA extension
+  and a shape error at run time (1024 vs 2048). Rejected unless Kitchen ops are registered as custom ops.
+- FP8 matmul: `torch._scaled_mm` measured 81 TFLOPS against 76 TFLOPS for fp16 with fp16 accumulation in the same run,
+  so it adds quantization error without extra speed. Rejected. NVFP4 not tested (needs NVFP4 weights, larger quality risk).
