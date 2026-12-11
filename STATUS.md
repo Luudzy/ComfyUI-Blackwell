@@ -124,5 +124,5 @@ Conclusion: native FP4 tensor cores are real (3-5x on large GEMMs) and are the o
 
 ## 2026-12-11 (later)
 - v0.1.2 released from main (updater rework, publish guard). blackwell-dev contains main.
-- Real daily workflow targets `One obsession_animaV5turbo` (28 blocks, FP16), not the 29B V1 used for earlier micro-benchmarks and the sweep. Earlier speedups are not assumed for V5 Turbo; a V5 baseline (Portable, QUALITY, BALANCED) is the first GPU task after the sweep. See docs/BOOSTER-INTEGRATION.md.
+- CORRECTION: server logs (user/comfyui_8189.log, 2026-12-10 20:07-20:12) show the real daily workflow measured earlier (73.1 s -> 43.9 s) ran One obsession_animaV5turbo via AnimaBoosterLoader: fp16 weights, no manual cast (native fp16 compute), 3988 MB fully resident, 448 LoRA patches. Those workflow numbers are valid for V5 Turbo. Only the micro-benchmarks (anima*.json) and the layer sensitivity sweep used the 29B V1 checkpoint. See docs/BOOSTER-INTEGRATION.md.
 - Note: `sys.argv` flags set before importing comfy do nothing unless `comfy.options.enable_args_parsing()` is called first (fixed in make_daily_workflow.py; to apply to layer_sensitivity_v2.py after the sweep).
