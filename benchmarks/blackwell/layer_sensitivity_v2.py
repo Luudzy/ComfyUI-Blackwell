@@ -26,14 +26,14 @@ import torch.nn.functional as F
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
-_argv, sys.argv = sys.argv, [sys.argv[0], "--disable-dynamic-vram"]  # analysis runs without aimdo, which main.py initializes
+from comfy_flags import init_flags  # noqa: E402
+
+init_flags("--disable-dynamic-vram")  # analysis runs without aimdo, which main.py initializes
 import nvfp4_sim as sim  # noqa: E402
 import comfy.sd  # noqa: E402
 import comfy.samplers  # noqa: E402
 import comfy.model_management as mm  # noqa: E402
 import nodes  # noqa: E402
-
-sys.argv = _argv
 
 ALGO_VERSION = 2
 

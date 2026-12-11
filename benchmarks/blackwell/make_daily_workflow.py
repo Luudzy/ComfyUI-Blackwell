@@ -15,11 +15,11 @@ import sys
 import types
 
 os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
-sys.argv, _argv = [sys.argv[0], "--cpu"], sys.argv
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
-import comfy.options  # noqa: E402
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from comfy_flags import init_flags  # noqa: E402
 
-comfy.options.enable_args_parsing()
+init_flags("--cpu")
 import nodes  # noqa: E402
 import server  # noqa: E402
 from aiohttp import web  # noqa: E402
@@ -27,7 +27,6 @@ from aiohttp import web  # noqa: E402
 # custom nodes register HTTP routes at import; a stub is enough because no server runs here
 server.PromptServer.instance = types.SimpleNamespace(routes=web.RouteTableDef(), send_sync=lambda *a, **k: None, add_on_prompt_handler=lambda *a, **k: None,
                                                      app=web.Application(), supports=[], client_id=None)
-sys.argv = _argv
 WIDGET_TYPES = ("INT", "FLOAT", "STRING", "BOOLEAN", "COMBO")
 NEUTRAL = {"positive": "masterpiece, best quality, anime illustration, one girl, looking at the viewer, soft light, detailed background",
            "negative": "worst quality, low quality, blurry, jpeg artifacts"}
