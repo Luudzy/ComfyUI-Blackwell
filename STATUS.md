@@ -79,3 +79,9 @@ Microbench on (2,1,52,76,2048): 1.21 → 0.57 ms per op, max abs difference 0.00
 End to end with `--fast fp16_accumulation --use-ck-attention` (seeds 301–303): **45.0 s and 45.3 s warm** (was 50.8–51.1 s); KSampler 21.5 → 18.4 s.
 bf16 without flags (deterministic euler, 30 steps): KSampler 32.0 → 29.0 s; images are not bit-identical (PSNR 32–34 dB against the previous bf16 output) but have the same composition.
 Visual comparison of three seeds showed equivalent quality. Cumulative: 73.1 s → 45 s on the daily workflow (−38%).
+
+### Mixed-dtype residual addcmul in Anima blocks (E0)
+
+The three residual `torch.addcmul` calls no longer cast the gate and block output to the fp32 residual dtype first; addcmul promotes inside the kernel.
+Output is bit-identical (`torch.equal`, and the three workflow images were identical to the previous run). Microbench 0.714 → 0.395 ms per call.
+Workflow (fp16 accumulation + INT8 attention, seeds 302/303 warm): **43.85 s** (was 45.0–45.3 s). Unused `residual_dtype` removed.
