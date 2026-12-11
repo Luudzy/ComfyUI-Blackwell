@@ -87,12 +87,18 @@ class ImageUpscaleWithModel(io.ComfyNode):
 
         output_device = comfy.model_management.intermediate_device()
 
+        half = upscale_model.supports_half and device.type == "cuda"
+
+        def upscale_tile(a):
+            with torch.autocast("cuda", dtype=torch.float16, enabled=half):
+                return upscale_model(a.float().contiguous(memory_format=torch.channels_last)).float()
+
         oom = True
         while oom:
             try:
                 steps = in_img.shape[0] * comfy.utils.get_tiled_scale_steps(in_img.shape[3], in_img.shape[2], tile_x=tile, tile_y=tile, overlap=overlap)
                 pbar = comfy.utils.ProgressBar(steps)
-                s = comfy.utils.tiled_scale(in_img, lambda a: upscale_model(a.float()), tile_x=tile, tile_y=tile, overlap=overlap, upscale_amount=upscale_model.scale, pbar=pbar, output_device=output_device)
+                s = comfy.utils.tiled_scale(in_img, upscale_tile, tile_x=tile, tile_y=tile, overlap=overlap, upscale_amount=upscale_model.scale, pbar=pbar, output_device=output_device)
                 oom = False
             except Exception as e:
                 model_management.raise_non_oom(e)
