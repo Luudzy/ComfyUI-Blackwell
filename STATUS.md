@@ -121,3 +121,8 @@ Conclusion: native FP4 tensor cores are real (3-5x on large GEMMs) and are the o
 - Sweep of 400 Anima linears (stage A local, stage B end-to-end) is running; results not yet analyzed. Early evidence: block-scale clipping never helps, local error does not predict end-to-end error.
 - No quantized profile exists. BALANCED/QUALITY unchanged.
 - Pending GPU tests: per-format GEMM at Anima shapes, ConvRot/W4A8 end-to-end, LoRA/DynamicVRAM/Booster with quantized weights, resumable sweep dry run.
+
+## 2026-12-11 (later)
+- v0.1.2 released from main (updater rework, publish guard). blackwell-dev contains main.
+- Real daily workflow targets `One obsession_animaV5turbo` (28 blocks, FP16), not the 29B V1 used for earlier micro-benchmarks and the sweep. Earlier speedups are not assumed for V5 Turbo; a V5 baseline (Portable, QUALITY, BALANCED) is the first GPU task after the sweep. See docs/BOOSTER-INTEGRATION.md.
+- Note: `sys.argv` flags set before importing comfy do nothing unless `comfy.options.enable_args_parsing()` is called first (fixed in make_daily_workflow.py; to apply to layer_sensitivity_v2.py after the sweep).
