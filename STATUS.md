@@ -21,3 +21,29 @@
 
 See [benchmark usage](benchmarks/blackwell/README.md). The corresponding Ludy
 vault area contains the source audit, report locations and staged roadmap.
+
+## 2026-12-11 real workflow audit (branch blackwell-real-workflow)
+
+Workload: the daily Anima workflow (832×1216, 30 steps, FaceDetailer 768/24 steps, EyeDetailer 512/16 steps,
+4x-AnimeSharp), prompts sanitized, same seeds 301–303, one process, warm medians. Detections vary with the
+image, so compare totals and KSampler time, not Detailer time alone.
+
+| Config | Total | KSampler | Class |
+| --- | ---: | ---: | --- |
+| A. Current (bf16, torch 2.12.1) | 73.1 s | 33.7 s | reference |
+| B. + fp16 upscaler (committed) | −3 s on the upscale node (6.1→3.0 s) | – | numerically equivalent within 1/255 |
+| C. B + `--fast fp16_accumulation` | 55.4–55.7 s (−24%) | 24.0–24.4 s | approximate |
+| D. C + SageAttention 3 (torch 2.14.1, exp venv) | 51.2 s | 21.9 s | approximate, visible quality loss |
+
+- fp16 accumulation: 43.3 vs 20.4 TFLOPS BF16 GEMM on this card. Same seeds keep composition and colors but
+  change fine details, so it is **not** pixel-equal. Launch with `blackwell_profile.bat BALANCED`;
+  `QUALITY` keeps bf16.
+- SageAttention 3 (FP4) cut attention 4.8–7.9× (cosine 0.981 vs SDPA) and gave a further −13% on the sampler,
+  but one of two compared images showed muddy skin shading. Rejected for daily use. Its wheel is built against
+  torch 2.14.1 and fails to import on 2.12.1 (`fp4attn_cuda` DLL), so it was only run in `.venv-exp`.
+- torch 2.14.1 (Portable's version) is not faster than 2.12.1 here (sampler ~5% slower). The main `.venv` stays on
+  2.12.1. Triton 3.8.0 installs and Kitchen's triton backend loads on both torch versions, but the cuda backend
+  already covers the Anima ops (adaln, rms_rope), so no gain was expected and none was measured.
+- "prepared for dynamic VRAM loading" lines take ~0.1 s and pre-load 77 KB. They do not re-copy the 4 GB.
+- Detailer overhead outside sampling is ~1–2 s per region. The cost is the DiT forward itself.
+- Not done: FP8/NVFP4, torch.compile via Anima Booster, UI responsiveness, adaptive memory budget, LOW VRAM profile.
