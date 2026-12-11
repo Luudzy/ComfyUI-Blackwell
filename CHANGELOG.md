@@ -11,3 +11,8 @@ Base: ComfyUI v0.48.0 (upstream commit 7569d1c57).
 - Add: `blackwell_profile.bat` with QUALITY and BALANCED.
 - Add: benchmark tooling in `benchmarks/blackwell` (per-node timing client, image comparison, UI/CPU/GPU/memory probes).
 - Doc: STATUS.md, OVERNIGHT-REPORT.md, rejected experiments.
+
+## Unreleased (0.1.1)
+- Add install_blackwell.ps1 (detection, isolated venv, constrained install).
+- update_blackwell.ps1 fetches upstream master only.
+- Validated install, diagnose and update scripts in a throwaway clone.

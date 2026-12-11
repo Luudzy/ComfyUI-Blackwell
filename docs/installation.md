@@ -1,9 +1,9 @@
 # Installation (Windows)
 
-Validated only on RTX 5060, Windows 11, Python 3.13, torch 2.12.1+cu130.
+Installer validated in a throwaway clone (Python 3.12, fresh venv: pip check clean, CUDA available, Kitchen imports). Environment validated only on RTX 5060, Windows 11, Python 3.13, torch 2.12.1+cu130.
 
-1. Clone the repository and create a venv: `python -m venv .venv`.
-2. Install a CUDA 13 torch build, then `pip install -r requirements.txt`. `blackwell-pip-constraints.txt` (if present) pins versions known to work.
+1. Clone the repository.
+2. Run `powershell -ExecutionPolicy Bypass -File install_blackwell.ps1` (add `-CheckOnly` to only detect GPU, driver, VRAM, compute capability and Python; `-Python <exe>` to pick an interpreter, 3.10 to 3.13). It creates `.venv` inside the repo, installs CUDA 13 torch and `requirements.txt` under `blackwell-pip-constraints.txt`, runs `pip check` and imports Comfy Kitchen. It touches no other install.
 3. Run `powershell -ExecutionPolicy Bypass -File diagnose_blackwell.ps1` to check GPU, driver, torch, Kitchen and attention backends. It changes nothing.
 4. Start with `blackwell_profile.bat BALANCED`.
 
