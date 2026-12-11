@@ -69,3 +69,13 @@ image, so compare totals and KSampler time, not Detailer time alone.
   Against `attention_pytorch`: Comfy Kitchen INT8 attention 2.5× faster, cosine 0.9999.
 - `--fast fp16_accumulation --use-ck-attention`: **50.8 s and 51.1 s** (seeds 302, 303, warm) against 55.4–55.7 s without it and 73.1 s at the start. E2.
   Visual comparison of two seeds against fp16 alone showed near-identical images. `blackwell_profile.bat BALANCED` now uses both flags.
+
+### Fused AdaLN in Anima blocks (E1)
+
+`Block._fn` in `comfy/ldm/cosmos/predict2.py` now calls `comfy.quant_ops.ck.adaln` (Kitchen fused layernorm + modulation, the same call Flux and Pan2 use)
+instead of `layer_norm(x) * (1 + scale) + shift`. Scale and shift are cast to the residual dtype because the kernel returns wrong values with mixed dtypes.
+Microbench on (2,1,52,76,2048): 1.21 → 0.57 ms per op, max abs difference 0.004 against the eager fp16 output.
+
+End to end with `--fast fp16_accumulation --use-ck-attention` (seeds 301–303): **45.0 s and 45.3 s warm** (was 50.8–51.1 s); KSampler 21.5 → 18.4 s.
+bf16 without flags (deterministic euler, 30 steps): KSampler 32.0 → 29.0 s; images are not bit-identical (PSNR 32–34 dB against the previous bf16 output) but have the same composition.
+Visual comparison of three seeds showed equivalent quality. Cumulative: 73.1 s → 45 s on the daily workflow (−38%).

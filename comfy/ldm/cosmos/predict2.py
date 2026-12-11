@@ -524,7 +524,7 @@ class Block(nn.Module):
         B, T, H, W, D = x_B_T_H_W_D.shape
 
         def _fn(_x_B_T_H_W_D, _norm_layer, _scale_B_T_1_1_D, _shift_B_T_1_1_D):
-            return _norm_layer(_x_B_T_H_W_D) * (1 + _scale_B_T_1_1_D) + _shift_B_T_1_1_D
+            return comfy.quant_ops.ck.adaln(_x_B_T_H_W_D, _scale_B_T_1_1_D.to(_x_B_T_H_W_D.dtype), _shift_B_T_1_1_D.to(_x_B_T_H_W_D.dtype), _norm_layer.eps)
 
         normalized_x_B_T_H_W_D = _fn(
             x_B_T_H_W_D,
