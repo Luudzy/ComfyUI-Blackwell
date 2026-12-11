@@ -1,0 +1,4 @@
+comfy-kitchen==0.2.43
+numpy==2.5.5
+torch==2.12.1+cu130
+torchvision==0.27.1+cu130
