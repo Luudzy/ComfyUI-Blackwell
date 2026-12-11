@@ -85,3 +85,9 @@ Visual comparison of three seeds showed equivalent quality. Cumulative: 73.1 s �
 The three residual `torch.addcmul` calls no longer cast the gate and block output to the fp32 residual dtype first; addcmul promotes inside the kernel.
 Output is bit-identical (`torch.equal`, and the three workflow images were identical to the previous run). Microbench 0.714 → 0.395 ms per call.
 Workflow (fp16 accumulation + INT8 attention, seeds 302/303 warm): **43.85 s** (was 45.0–45.3 s). Unused `residual_dtype` removed.
+
+### Portable comparison (same workflow, seeds 301–303, warm)
+
+Portable (torch 2.14.1, triton-windows, its `run_triton.bat` flags: `--enable-triton-backend --use-pytorch-cross-attention --disable-pinned-memory --preview-method none`,
+ComfyUI 0.47.0, run with scratch user/temp/output directories so it was not modified): **70.2 s and 70.6 s** (KSampler 31.3 s, upscale 6.0 s).
+Blackwell at the start of the session: 73.1 s. Blackwell now with `blackwell_profile.bat BALANCED` flags: **43.85 s**. The Portable run does not use SageAttention.

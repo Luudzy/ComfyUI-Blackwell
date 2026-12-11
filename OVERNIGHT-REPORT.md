@@ -1,7 +1,7 @@
 # Overnight report
 
 ## Resumo executivo
-Workflow real sanitizado, mesmas seeds, medianas quentes. Portable não foi remedido nesta máquina (a comparação A/B contra o Portable continua pendente).
+Workflow real sanitizado, mesmas seeds, medianas quentes. Portable (0.47.0, torch 2.14.1, flags do run_triton.bat, diretórios temporários separados): 70,2–70,6 s no mesmo workflow.
 
 | Estado | Total |
 | --- | ---: |
@@ -24,4 +24,4 @@ Variação entre execuções quentes: cerca de ±0,5 s no total, mas o tempo dos
 Ver OVERNIGHT-CHECKPOINT.md.
 
 ## Pendências
-Fusão dos elementwise fp32, Portable A/B, estabilidade longa, perfis LOW VRAM e EXTREME, NVFP4.
+Estabilidade longa, perfis LOW VRAM e EXTREME, NVFP4.
