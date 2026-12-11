@@ -25,3 +25,5 @@ filtered-openapi.yaml
 uv.lock
 .comfy_environment
 /previews/
+benchmarks/blackwell/results/*.pt
+benchmarks/blackwell/results/*.ckpt/
