@@ -91,3 +91,9 @@ Workflow (fp16 accumulation + INT8 attention, seeds 302/303 warm): **43.85 s** (
 Portable (torch 2.14.1, triton-windows, its `run_triton.bat` flags: `--enable-triton-backend --use-pytorch-cross-attention --disable-pinned-memory --preview-method none`,
 ComfyUI 0.47.0, run with scratch user/temp/output directories so it was not modified): **70.2 s and 70.6 s** (KSampler 31.3 s, upscale 6.0 s).
 Blackwell at the start of the session: 73.1 s. Blackwell now with `blackwell_profile.bat BALANCED` flags: **43.85 s**. The Portable run does not use SageAttention.
+
+### Stability (BALANCED flags, one process)
+
+Ten consecutive full workflows with new seeds: first run 50.6 s (cold), then 42.0–43.9 s with no drift; process RSS flat at 9.0–9.3 GB; VRAM used flat at 5.8 GB (peak 6.4 GB including other apps).
+LoRA correctness: strength 0.8 → 0.3 → 0.8 on the same seed gave different, then bit-identical output to the first run, so no stale patches are reused.
+Remaining non-GEMM kernel time is about 20% of the sampler (fp32→fp16 copy after AdaLN, gelu, rope, int8 attention). GEMM already runs near 64–76 TFLOPS, so the sampler floor is about 14 s of today's 17.6 s.

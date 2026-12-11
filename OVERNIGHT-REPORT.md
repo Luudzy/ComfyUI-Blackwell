@@ -14,6 +14,9 @@ Workflow real sanitizado, mesmas seeds, medianas quentes. Portable (0.47.0, torc
 
 Variação entre execuções quentes: cerca de ±0,5 s no total, mas o tempo dos Detailers depende da imagem gerada.
 
+## Estabilidade
+10 execuções consecutivas: 42,0–43,9 s após a primeira (50,6 s), RAM e VRAM estáveis. Troca de força da LoRA e retorno gera saída idêntica à original.
+
 ## Melhorias (classe)
 - Upscaler fp16 + channels_last (E1).
 - fp16 accumulation (E2).

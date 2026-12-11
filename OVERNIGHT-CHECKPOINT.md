@@ -1,10 +1,10 @@
 # Overnight checkpoint
 
-- Updated: 2026-12-11T03:24:46.727Z
-- Branch: blackwell-real-workflow, commit fcbddf9a7
+- Updated: 2026-12-11T03:38:40.254Z
+- Branch: blackwell-real-workflow, commit 7ddecb763
 - Runtime: `.venv` torch 2.12.1+cu130, Python 3.13.12, kitchen 0.2.43 (main, untouched). `.venv-exp` torch 2.14.1, triton-windows 3.8.0.post29, sageattn3 (experiments only, git-excluded).
-- Current: Elementwise cleanup of the Anima fp16 forward is done (adaln, addcmul).
-- Next exact action: Look for the next non-GEMM group: fp32->fp16 copy after adaln, gelu, then LoRA-free GEMM efficiency (cutlass sm80 kernel vs a sm120 kernel).
+- Current: Idle. Everything proven is committed. Remaining ideas are each at most 2–3% of the workflow.
+- Next exact action: Optional: fuse the fp32→fp16 copy after AdaLN (needs a kernel with fp16 output), gelu fusion, cold-start trimming (50.6 s vs 43.8 s warm), interface probes on the user's own browser profile.
 - Processes: experimental servers use port 8190 only; kill with the netstat PID on that port. Never touch 8189.
 
 ## Proven
