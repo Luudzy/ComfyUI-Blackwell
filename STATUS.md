@@ -54,3 +54,18 @@ image, so compare totals and KSampler time, not Detailer time alone.
   and a shape error at run time (1024 vs 2048). Rejected unless Kitchen ops are registered as custom ops.
 - FP8 matmul: `torch._scaled_mm` measured 81 TFLOPS against 76 TFLOPS for fp16 with fp16 accumulation in the same run,
   so it adds quantization error without extra speed. Rejected. NVFP4 not tested (needs NVFP4 weights, larger quality risk).
+
+### Interface, VRAM and attention findings (2026-12-11, second session)
+
+- UI during generation (same workflow, warm): HTTP p50 3 ms / p95 ~5 ms with spikes of 240–520 ms at model load; WebSocket ~100 KB per run
+  and no binary previews; system CPU 23% (comfy ~1 core); a second CUDA client sees p99 4 ms / max 19 ms while the sampler runs at 100% GPU;
+  headless and windowed Brave (CDP, `browser_probe.py`) showed frame p95 7–9 ms and a single 112–146 ms long task per run.
+  The server/GPU/clean frontend are not the cause. The final PreviewImage is a 13 MB PNG (3328×4864). Not reproduced with a clean profile.
+- VRAM: 6.3 GB of 8.16 GB used while sampling (about 1.1 GB belong to other apps), PCIe traffic tens of MB/s, no unloads. Weights stay resident,
+  so no memory-policy gain exists in this workflow. LoRAs cost nothing (KSampler 23.6 s with and without the two LoRAs).
+- Trace of an fp16 forward (1024², 30 steps): GEMM 15.2 s (cutlass sm80 h16816 kernel), attention 9.1 s, fp32 elementwise and layernorm about 7 s
+  (the fp16 path keeps the residual stream in fp32), RoPE 0.6 s.
+- Raw `scaled_dot_product_attention` on (B,H,N,D) is 2.4× slower than `attention_pytorch`, so earlier sage3 speedups against raw SDPA were inflated.
+  Against `attention_pytorch`: Comfy Kitchen INT8 attention 2.5× faster, cosine 0.9999.
+- `--fast fp16_accumulation --use-ck-attention`: **50.8 s and 51.1 s** (seeds 302, 303, warm) against 55.4–55.7 s without it and 73.1 s at the start. E2.
+  Visual comparison of two seeds against fp16 alone showed near-identical images. `blackwell_profile.bat BALANCED` now uses both flags.
