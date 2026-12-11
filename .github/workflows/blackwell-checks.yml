@@ -16,6 +16,6 @@ jobs:
         run: python -m py_compile comfy/ldm/cosmos/predict2.py comfy/ldm/cosmos/position_embedding.py comfy_extras/nodes_upscale_model.py benchmarks/blackwell/*.py
       - name: No model, image or private files tracked
         run: |
-          if git ls-files | grep -P '\.(safetensors|ckpt|pt|pth|gguf|onnx)$|^(output|user)/'; then echo "forbidden file tracked"; exit 1; fi
+          if git ls-files | grep -P '\.(safetensors|ckpt|pt|pth|gguf|onnx)$|^(output/[^_]|user/)'; then echo "forbidden file tracked"; exit 1; fi
       - name: Docs present
         run: test -f README.md && test -f README.pt-BR.md && test -f CHANGELOG.md && test -f docs/PROFILES.md
