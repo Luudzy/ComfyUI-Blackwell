@@ -71,3 +71,6 @@ Your contributions to open source, large or small, make great projects like this
 - Every optimization needs a baseline, a same-seed A/B, a numerical/visual comparison and an equivalence class (E0/E1/E2/E3/R).
 - Keep changes small and follow AGENTS.md. Experiments go in `experiment/*` branches and are not merged until validated.
 - Never commit models, generated images, private workflows or absolute personal paths.
+
+## Before committing
+`benchmarks/blackwell/check_publish.py` blocks models, caches, images, user/output files, files over 5 MiB and secret-looking strings. CI runs it on every push. To run it on staged files automatically: `printf '#!/bin/sh\nexec python benchmarks/blackwell/check_publish.py --staged\n' > .git/hooks/pre-commit`.

@@ -16,8 +16,7 @@ jobs:
           python-version: "3.12"
       - name: Syntax check Blackwell files
         run: python -m py_compile comfy/ldm/cosmos/predict2.py comfy/ldm/cosmos/position_embedding.py comfy_extras/nodes_upscale_model.py benchmarks/blackwell/*.py
-      - name: No model, image or private files tracked
-        run: |
-          if git ls-files | grep -P '\.(safetensors|ckpt|pt|pth|gguf|onnx)$|^(output/[^_]|user/)'; then echo "forbidden file tracked"; exit 1; fi
+      - name: No model, cache, image, private or secret files tracked
+        run: python benchmarks/blackwell/check_publish.py
       - name: Docs present
         run: test -f README.md && test -f README.pt-BR.md && test -f CHANGELOG.md && test -f docs/PROFILES.md

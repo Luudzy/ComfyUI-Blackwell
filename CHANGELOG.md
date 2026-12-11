@@ -16,3 +16,8 @@ Base: ComfyUI v0.48.0 (upstream commit 7569d1c57).
 - Add install_blackwell.ps1 (detection, isolated venv, constrained install).
 - update_blackwell.ps1 fetches upstream master only.
 - Validated install, diagnose and update scripts in a throwaway clone.
+
+## 0.1.2 (prepared, not released)
+- update_blackwell.ps1: separates origin (this fork) from upstream, reports the latest release tag, refuses to apply over local changes unless -Stash, -FixRemotes adds a missing remote.
+- Add benchmarks/blackwell/check_publish.py (models, caches, images, secrets, large files), run by CI.
+- docs: updating and recovery instructions.
