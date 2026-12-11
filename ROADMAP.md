@@ -11,3 +11,6 @@ Targets are goals, not guarantees. Baseline 43.4-43.9 s on the reference Anima w
 - EXTREME and LOW VRAM profiles, only after the components above are validated.
 - Other models (SDXL/Illustrious/Flux) benchmarks.
 - Upstream sync routine, see docs/UPSTREAM-SYNC.md.
+
+## v0.2 status (2026-12-11)
+Done: Kitchen audit, simulator, sensitivity tooling, precision policy. In progress: full sensitivity sweep. Next: candidate selection, ConvRot/W4A8 trials, mixed precision, adaptive dispatch, EXTREME and LOW VRAM profiles (experimental only).

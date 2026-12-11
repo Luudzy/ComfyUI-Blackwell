@@ -25,3 +25,9 @@ FP8 R, torch.compile R, NVFP4 naive PTQ: faster (-2 to -5 s) but fidelity lost (
 
 ## Next
 v0.2 experiments: FP8 end to end, torch.compile root cause, NVFP4, CUDA Graphs, preview, EXTREME/LOW VRAM.
+
+## 2026-12-11 checkpoint
+- Branches: main = v0.1.1 (stable, tag blackwell-v0.1.1); blackwell-dev = v0.2 tooling. Never merge experiments into main.
+- Git identity for new commits: Luudzy noreply (repo-local config). Earlier published commits show "Claude Code" and are not rewritten.
+- Resume plan after the sweep: validate results, `sensitivity_report.py`, `pareto.py`, pick candidates, test ConvRot/W4A8 via comfy_quant, mixed-precision checkpoint, compare against BALANCED with unseen seeds, adaptive dispatch break-even table.
+- Run `layer_sensitivity_v2.py` (checkpointed) for any further sweep.

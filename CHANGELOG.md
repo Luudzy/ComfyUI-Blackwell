@@ -16,3 +16,6 @@ Base: ComfyUI v0.48.0 (upstream commit 7569d1c57).
 - Add install_blackwell.ps1 (detection, isolated venv, constrained install).
 - update_blackwell.ps1 fetches upstream master only.
 - Validated install, diagnose and update scripts in a throwaway clone.
+
+## Unreleased (v0.2, blackwell-dev only)
+- Add NVFP4 simulator, Anima layer sensitivity sweep (resumable v2), report engine, Pareto selection, per-layer precision policy and Kitchen audit. No behavior change for users.

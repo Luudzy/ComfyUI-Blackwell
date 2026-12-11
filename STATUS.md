@@ -114,3 +114,10 @@ Environment drift note: on the same day the Booster-loader baseline moved from 4
 | NVFP4 MLP blocks 6-21 only | 42.8-45.0 s; KSampler -2 s; coherent image but not the same as baseline | E3 |
 
 Conclusion: native FP4 tensor cores are real (3-5x on large GEMMs) and are the only front with Amdahl headroom, but naive post-training quantization of Anima breaks fidelity. Next step would need calibrated/mixed-precision quantization (e.g. smoothing via `pre_quant_scale`, keeping sensitive blocks in fp16) and a per-op size threshold for small token counts. Converter: `benchmarks/blackwell/make_nvfp4_anima.py` (reads the source, writes a new file, never touches the original).
+
+## 2026-12-11 (v0.2 in progress, experimental)
+- GitHub: fork Luudzy/ComfyUI-Blackwell public; releases v0.1.0 (pre-release) and v0.1.1 (installer). CPU CI green.
+- Tools on blackwell-dev: NVFP4 simulator, per-layer sensitivity sweep (resumable v2), report engine, Pareto selection, precision policy (`comfy_blackwell/precision.py`, nothing enabled by default), Kitchen audit (docs/KITCHEN-AUDIT.md).
+- Sweep of 400 Anima linears (stage A local, stage B end-to-end) is running; results not yet analyzed. Early evidence: block-scale clipping never helps, local error does not predict end-to-end error.
+- No quantized profile exists. BALANCED/QUALITY unchanged.
+- Pending GPU tests: per-format GEMM at Anima shapes, ConvRot/W4A8 end-to-end, LoRA/DynamicVRAM/Booster with quantized weights, resumable sweep dry run.
