@@ -19,3 +19,7 @@ Base: ComfyUI v0.48.0 (upstream commit 7569d1c57).
 
 ## Unreleased (v0.2, blackwell-dev only)
 - Add NVFP4 simulator, Anima layer sensitivity sweep (resumable v2), report engine, Pareto selection, per-layer precision policy and Kitchen audit. No behavior change for users.
+
+## 0.1.2 (main)
+- update_blackwell.ps1: separates origin (this fork) from upstream, reports the latest release tag, refuses to apply over local changes unless -Stash, -FixRemotes for missing remotes.
+- Add benchmarks/blackwell/check_publish.py (models, caches, images, secrets, large files) used by CI.
