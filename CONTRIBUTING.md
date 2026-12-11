@@ -65,3 +65,9 @@ around model releases and large codebase changes. Three repositories are involve
 ## Thank You
 
 Your contributions to open source, large or small, make great projects like this possible. Thank you for taking the time to contribute.
+
+## Blackwell Edition
+
+- Every optimization needs a baseline, a same-seed A/B, a numerical/visual comparison and an equivalence class (E0/E1/E2/E3/R).
+- Keep changes small and follow AGENTS.md. Experiments go in `experiment/*` branches and are not merged until validated.
+- Never commit models, generated images, private workflows or absolute personal paths.

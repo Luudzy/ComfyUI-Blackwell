@@ -1,134 +1,53 @@
-<div align="center">
+# ComfyUI Blackwell Edition
 
-# ComfyUI
+A performance-oriented ComfyUI fork focused on NVIDIA Blackwell consumer GPUs, featuring optimized inference kernels, adaptive execution profiles, reduced inference overhead and measurable end-to-end performance improvements.
 
-**The most powerful and modular AI engine for content creation.**
+> Unofficial. Not affiliated with or endorsed by NVIDIA or the ComfyUI authors. Based on [Comfy-Org/ComfyUI](https://github.com/Comfy-Org/ComfyUI) (GPL-3.0, see `LICENSE`). The original README is preserved in [docs/UPSTREAM-README.md](docs/UPSTREAM-README.md). Português: [README.pt-BR.md](README.pt-BR.md).
 
-[![Website](https://img.shields.io/badge/comfy.org-4285F4?style=flat)](https://www.comfy.org/)
-[![Discord](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fdiscord.com%2Fapi%2Finvites%2Fcomfyorg%3Fwith_counts%3Dtrue&query=%24.approximate_member_count&logo=discord&logoColor=white&label=Discord&color=green&suffix=%20total)](https://discord.com/invite/comfyorg)
-[![Twitter](https://img.shields.io/twitter/follow/ComfyUI)](https://x.com/ComfyUI)
-<br>
-[![Release](https://img.shields.io/github/v/release/Comfy-Org/ComfyUI?style=flat&sort=semver)](https://docs.comfy.org/changelog)
-[![Downloads](https://img.shields.io/github/downloads/Comfy-Org/ComfyUI/total?style=flat)](https://github.com/Comfy-Org/ComfyUI/releases)
+## Status
 
-<img width="1024" height="720" alt="ComfyDefaultWorkflow" src="https://github.com/user-attachments/assets/59232d56-277e-4144-9a77-9fc972925874" />
+v0.1.0 "Blackwell Foundation". The only validated hardware is an **RTX 5060 8 GB (SM120), Windows 11, CUDA 13, torch 2.12.1+cu130**. Other Blackwell GPUs are *expected* to work but are untested.
 
-</div>
+## What it changes
 
-ComfyUI is the AI creation engine for visual professionals who demand control over every model, every parameter, and every output. Its powerful and modular node graph interface empowers creatives to generate images, videos, 3D models, audio, and more...
+| Change | Where | Class |
+|---|---|---|
+| Upscale models run in fp16 + channels_last on CUDA | `comfy_extras/nodes_upscale_model.py` | E1 |
+| Comfy Kitchen fused AdaLN in Cosmos/Anima blocks | `comfy/ldm/cosmos/predict2.py` | E1 |
+| Gated residuals via mixed-dtype `addcmul` (no casts) | `comfy/ldm/cosmos/predict2.py` | E0 |
+| Shared sin/cos in 3D RoPE | `comfy/ldm/cosmos/position_embedding.py` | E0 |
+| `--fast fp16_accumulation` (existing flag) in BALANCED | `blackwell_profile.bat` | E2 |
+| `--use-ck-attention` (Kitchen INT8 attention, existing flag) in BALANCED | `blackwell_profile.bat` | E2 |
 
-- ComfyUI natively supports the latest open-source state of the art models.
-- It is by far the most optimized inference engine for diffusion models in the world with a focus on local consumer hardware.
-- Can run even the biggest open source models on as low as 4GB vram + 8GB ram relatively quickly (saturating your GPU compute) using our state of the art asynchronous weight streaming technology.
-- [Partner nodes](https://docs.comfy.org/tutorials/partner-nodes/overview#partner-nodes) provide access to the best closed source models such as Nano Banana, Seedance, Hunyuan3D, etc.
-- It is available on Windows, Linux, and macOS, locally with our [desktop application](https://www.comfy.org/download), our [portable install](docs/installation.md#windows-portable) or on our [cloud](https://www.comfy.org/cloud).
-- The most sophisticated workflows can be exposed through a simple UI thanks to App Mode.
-- It integrates seamlessly into production pipelines with our API endpoints.
+E0 = bit-exact, E1 = numerically equivalent within justified tolerance, E2 = approximate. **BALANCED is not bit-exact.** See [docs/PROFILES.md](docs/PROFILES.md).
 
-## Features
+## Measured result (one workflow, one GPU)
 
-- A visual node graph for building and reusing image, video, audio, 3D, and text workflows without code.
-- Broad native model support. This is a representative list; browse the [workflow library](https://comfy.org/workflows/) for maintained, ready-to-run templates.
-  - [Image generation](https://comfy.org/workflows/tag/text-to-image/): Stable Diffusion 1.5, SDXL, SD3.5, Flux.1, Flux.2, Qwen Image, Z-Image, Hunyuan Image 2.1, HiDream, Lumina Image 2.0, Chroma, Anima, LongCat Image, Ideogram 4, Krea 2, MageFlow, Microsoft Lens, PixelDiT, Kandinsky 5, Ernie Image and Moss Image.
-  - [Image editing](https://comfy.org/workflows/tag/image-edit/): Flux Kontext, Flux.2 Klein, Qwen Image Edit, HiDream E1.1 and O1, OmniGen2, Boogu, JoyImage Edit, MageFlow Edit, LongCat Image Edit, Fibo 2.0, Flux 3 image klein.
-  - [Video generation](https://comfy.org/workflows/tag/video-generation/): Wan 2.1 and 2.2, LTX-Video 2 and 2.3, HunyuanVideo 1.5, Kandinsky 5 Video, CogVideoX, Cosmos Predict2, Bernini-R, SCAIL 2, and Mochi.
-  - [Audio and video generation](https://comfy.org/workflows/): MiniMax H3 and LTX-AV.
-  - [Audio generation](https://comfy.org/workflows/tag/text-to-audio/): ACE-Step 1.5, Stable Audio 3, MiniMax Music 3 and Yue 2.
-  - [3D and vision](https://comfy.org/workflows/): Hunyuan3D 2.1, TripoSplat, SeedVR2, SUPIR, Depth Anything 3, MoGe, SAM 3 and 3.1, RT-DETRv4, and BiRefNet.
-  - [Text generation](https://comfy.org/workflows/tag/text-generation/): Gemma 3 and 4, Qwen3, Qwen3.5, and Qwen3-VL, including multimodal inputs.
-- Efficient local execution with asynchronous queueing, partial graph re-execution, smart VRAM and RAM management, model offloading, and support for quantized models.
-- Reusable subgraphs, workflow templates, [App Mode](https://docs.comfy.org/interface/app-mode), and a [local API](https://docs.comfy.org/development/comfyui-server/api-examples) for integrating workflows into applications.
-- Load complete checkpoints or separate diffusion models, VAEs, text encoders, LoRAs, ControlNets, adapters, and upscalers from supported model formats.
-- Built-in tools for inpainting, outpainting, reference conditioning, masks and compositing, model merging, upscaling, frame interpolation, segmentation, depth estimation, and media processing.
-- Save and load workflows as JSON. You can also drag any image, video, audio, or 3D file made with ComfyUI onto the canvas to get back the full workflow that made it, seeds included.
-- Runs fully offline: core does not download anything unless you request it. Use `--offline` to disable the optional paid [Comfy API nodes](https://docs.comfy.org/tutorials/api-nodes/overview) and force all built-in functionality to stay offline, or `--disable-partner-nodes` to only disable the API nodes.
-- Extend ComfyUI with custom nodes, installed and updated through [ComfyUI-Manager](docs/installation.md#comfyui-manager).
-- Configure additional model locations with [`extra_model_paths.yaml`](extra_model_paths.yaml.example).
-- Support for saving and loading high bit depth images and videos: 16 bit PNG images, 32 bit EXR, 10 bit AVIF are supported and more, including HDR.
+Anima 832x1216, 30 steps + FaceDetailer + EyeDetailer + 4x upscale + 2 LoRAs, same seeds, warm medians:
 
-## Products
+| Configuration | Time |
+|---|---:|
+| Fork before this work | 73.1 s |
+| ComfyUI Portable 0.47.0 / torch 2.14.1 | 70.2-70.6 s |
+| BALANCED (all changes above) | 43.4-43.9 s |
 
-| Product | Who it's for |
-| --- | --- |
-| [Comfy Desktop](https://www.comfy.org/download) | Anyone who wants ComfyUI running locally from a normal installer, on Windows or macOS. The easiest way to start. |
-| [Developer Platform](https://www.comfy.org/platform) | Developers who want to take Comfy to production. Deploy a workflow as an API endpoint that scales, or call thousands of models through one API. |
-| [Comfy Cloud](https://www.comfy.org/cloud) | Running Comfy without local hardware. Good for experimentation and lightweight workflows. |
-| [Comfy Agent](https://www.comfy.org/agent) | Describing what you want inside ComfyUI and having it plan, build and run the workflow, editing the canvas alongside you. |
-| [Comfy MCP](https://www.comfy.org/mcp) | Driving ComfyUI from an MCP client, local or cloud: generate media, search models, nodes and templates, and run real workflows. |
-| [Comfy CLI](https://www.comfy.org/cli) | Driving the whole engine from a terminal. Built for CI jobs, scripting, and piping outputs somewhere else. |
-| [Comfy Enterprise](https://www.comfy.org/enterprise) | Organizations standardizing ComfyUI across teams: one approved reproducible build everywhere, dedicated GPU capacity and SLAs, commercial licensing and security review. |
+About 1.6x the Portable on this workflow. **Do not generalize to other models or workflows**; only Anima was measured. Method and raw notes: [docs/PERFORMANCE.md](docs/PERFORMANCE.md), [docs/BENCHMARKING.md](docs/BENCHMARKING.md).
 
-## Installing
+## Quick start (Windows)
 
-### [Comfy Desktop](https://www.comfy.org/download) is the recommended way to install ComfyUI
-
-It is the easiest and best way to get started, on Windows and macOS.
-
-Other paths:
-
-- **[Windows Portable](docs/installation.md#windows-portable)** for a self-contained build you can unzip and run.
-- **[Comfy Cloud](https://www.comfy.org/cloud)** if you would rather not run it locally at all.
-- **[comfy-cli](https://www.comfy.org/cli)** if you prefer a CLI: `pip install comfy-cli && comfy install`.
-- **[Developer Platform](https://www.comfy.org/platform)** if you are deploying a workflow as a production API endpoint rather than running the app yourself.
-- **Manual install**, below, when you need control over your Python and Torch versions.
-
-### Manual install
-
-First you need a python environment with a working pytorch, you can find instructions for that in the [docs/installation.md](docs/installation.md).
-
-```bash
-git clone https://github.com/Comfy-Org/ComfyUI.git
-cd ComfyUI
-pip install -r requirements.txt
-python main.py
+```
+powershell -ExecutionPolicy Bypass -File diagnose_blackwell.ps1
+blackwell_profile.bat BALANCED
 ```
 
-Python 3.12 to 3.14 are recommended. Python 3.15 works but there may be dependency and custom nodes issues. torch 2.7 is minimally supported and cu130 or above is required on Nvidia 20 series and above; if your pytorch is more than 6 months old, please update it.
+Profiles: `QUALITY`, `BALANCED` (default). Details in [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
-Put your checkpoints in `models/checkpoints` and your VAE in `models/vae`.
+## Limitations
 
-**[docs/installation.md](docs/installation.md) has the full detail:** PyTorch commands
-for NVIDIA, AMD ROCm on Linux and Windows, Intel Arc, Apple Silicon, Huawei Ascend NPU,
-Cambricon MLU and Iluvatar Corex, plus ComfyUI-Manager setup, portable builds, previews
-and TLS.
+- Anima is the only measured model. SDXL/Flux were not benchmarked.
+- SageAttention 3 (FP4), FP8 matmul and `torch.compile` via Anima Booster were evaluated and rejected so far, see [docs/PERFORMANCE.md](docs/PERFORMANCE.md).
+- NVFP4, FP8 end-to-end, CUDA Graphs, EXTREME and LOW VRAM profiles are planned (see [ROADMAP.md](ROADMAP.md)).
 
-## Troubleshooting
+## License and credits
 
-Here are the most common things you can do to fix ComfyUI performance and other issues:
-
-* Nvidia: Make sure you are on pytorch cu130 or higher.
-* Remove all GGUF related nodes and models and delete them completely from your system. Use ComfyUI native formats like convrot int8 or w6a8 instead, they will be more than 2x faster.
-* Try the --disable-all-custom-nodes to disable all your custom nodes. Temporarily renaming the custom_nodes directory also works.
-* Remove all command line flags from ComfyUI. All of the command line flags that people claim improve performance do the opposite.
-
-## Contributing
-
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to ask questions, report issues, open pull
-requests, and how releases are cut across core, Desktop and the frontend.
-
-## Community
-
-Ask questions in [#help or #feedback on Discord](https://comfy.org/discord).
-
-_psst, we're hiring:_ [comfy.org/careers](https://www.comfy.org/careers)
-
-## References
-
-| Resource | Link |
-| --- | --- |
-| Documentation | https://docs.comfy.org |
-| Installing (this repo) | [docs/installation.md](docs/installation.md) |
-| Keyboard shortcuts | https://docs.comfy.org/interface/shortcuts |
-| Launch / startup flags | https://docs.comfy.org/development/comfyui-server/startup-flags |
-| Changelog | https://docs.comfy.org/changelog |
-| Workflow templates | https://comfy.org/workflows |
-| Older example workflows | https://comfyanonymous.github.io/ComfyUI_examples/ |
-| Built-in node reference | https://docs.comfy.org/built-in-nodes/overview |
-| Writing custom nodes | https://docs.comfy.org/custom-nodes/overview |
-| Prompt syntax: weighting, `{wildcards}`, `embedding:`, `//` comments | https://docs.comfy.org/built-in-nodes/ClipTextEncode |
-| Recovering a workflow from generated media | https://docs.comfy.org/development/api-development/workflow-metadata |
-| Troubleshooting | https://docs.comfy.org/troubleshooting/overview |
-| Which GPU should I buy? | https://github.com/Comfy-Org/ComfyUI/wiki/Which-GPU-should-I-buy-for-ComfyUI |
-| Blog | https://blog.comfy.org |
-| Discord | https://comfy.org/discord |
-| Frontend repository | https://github.com/Comfy-Org/ComfyUI_frontend |
+GPL-3.0, inherited from ComfyUI. Credit to comfyanonymous and the ComfyUI contributors, and to the authors of Comfy Kitchen and comfy-aimdo.

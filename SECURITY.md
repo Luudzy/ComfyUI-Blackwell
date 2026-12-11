@@ -42,3 +42,7 @@ Please include:
 4. An explanation of how this affects a typical local user as described in the threat model.
 
 We will acknowledge valid reports and coordinate a fix and disclosure timeline with you.
+
+## Blackwell Edition
+
+Report issues specific to this fork through the fork's issue tracker, without attaching private models, prompts or images. ComfyUI core vulnerabilities should follow the upstream policy above.

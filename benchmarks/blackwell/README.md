@@ -13,7 +13,7 @@ requirements and CUDA-enabled PyTorch installed:
 ```powershell
 $repo = (Get-Location).Path
 $python = "$repo/.venv/Scripts/python.exe"
-$models = 'F:/ComfyUI_windows_portable/ComfyUI/models'
+$models = '<path-to-your-models-folder>'
 $workflow = "$repo/benchmarks/blackwell/anima.json"
 if (!(Test-Path "$repo/.upstream/main.py")) { git worktree add --detach "$repo/.upstream" blackwell-upstream-2026-12-10 }
 & $python -X utf8 "$repo/benchmarks/blackwell/run.py" --repo "$repo/.upstream" --models $models --workflow $workflow --output "$repo/.blackwell-runs/reference"
