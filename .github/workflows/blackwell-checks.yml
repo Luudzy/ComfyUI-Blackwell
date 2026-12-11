@@ -4,6 +4,8 @@ on:
     branches: [main, blackwell-dev, "release/**"]
   pull_request:
     branches: [main, blackwell-dev]
+permissions:
+  contents: read
 jobs:
   cpu-checks:
     runs-on: ubuntu-latest
