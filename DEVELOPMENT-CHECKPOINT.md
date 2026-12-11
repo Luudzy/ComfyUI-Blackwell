@@ -3,7 +3,7 @@
 Updated: 2026-12-11
 
 ## State
-- Stable line: v0.1.0 "Blackwell Foundation" (tag on `main`, built from `blackwell-real-workflow`).
+- Stable line: tag `blackwell-v0.1.0` "Blackwell Foundation" on `main` (upstream ComfyUI already owns tag `v0.1.0`, which cannot be reused; this deviates from the requested name).
 - Dev branch: `blackwell-dev`. Sync branch: `upstream-sync` (= upstream master 7569d1c57). Release branch: `release/0.1`.
 - Historical reference kept: `blackwell-real-workflow`, `blackwell`, `experiment/blackwell-*`.
 - Remotes: before this session `origin` = https://github.com/Comfy-Org/ComfyUI.git (push+fetch). Renamed to `upstream`. No `origin` yet.
@@ -19,6 +19,9 @@ Updated: 2026-12-11
 
 ## Rollback
 `git checkout blackwell` (pre-session) or launch without flags (`QUALITY`).
+
+## v0.2 results so far
+FP8 R, torch.compile R, NVFP4 naive PTQ: faster (-2 to -5 s) but fidelity lost (E3). Details in docs/PERFORMANCE.md. Derived NVFP4 test checkpoints were deleted (reproducible with make_nvfp4_anima.py).
 
 ## Next
 v0.2 experiments: FP8 end to end, torch.compile root cause, NVFP4, CUDA Graphs, preview, EXTREME/LOW VRAM.
