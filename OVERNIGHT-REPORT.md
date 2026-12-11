@@ -10,6 +10,7 @@ Workflow real sanitizado, mesmas seeds, medianas quentes. Portable não foi reme
 | + fp16 accumulation | 55,4–55,7 s |
 | + Kitchen INT8 attention | 50,8–51,1 s |
 | + Kitchen fused AdaLN nos blocos do Anima | 45,0–45,3 s |
+| + addcmul com promoção de dtype (E0) | 43,85 s |
 
 Variação entre execuções quentes: cerca de ±0,5 s no total, mas o tempo dos Detailers depende da imagem gerada.
 
