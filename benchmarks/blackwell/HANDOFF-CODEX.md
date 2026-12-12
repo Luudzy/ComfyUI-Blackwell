@@ -34,7 +34,8 @@ Obsidian: F:/OBISIDIAN/Ludy/06-Projetos/ComfyUI Blackwell Edition (project notes
 baseline_v5turbo_2026-12-11.json (Portable 60.2 s, QUALITY 51.5, BALANCED 35.1 median); sensitivity_anima_v1.json (400 layers); sensitivity_v5turbo_mlp.json (56 MLPs + stage C amax); TeaCache runs (K variant ~equal quality, small gain; ALL variant skips KSampler/VAE in the timings = executor cache, invalid; thresholds 0.3/0.5/0.8: 0.3 fine, 0.5+ degrades); GEMM benchmarks (dynamic activation quantization removes most of the NVFP4 gain; static scale recovers ~2.2-2.3x on MLPs; ConvRot/W4A8 lose on MLP shapes).
 
 ## Next exact step
-1. Run seeds 402,403 (+ 399 warmup) on daily_e12s.json to confirm or reject e12 static; vs out_BASE; check Detailers ran.
+(1 done) e12 static on seeds 401-403: KSampler 16.7-16.8 s (-9%), but median PSNR 16.3, SSIM 0.77, luma x1.15; on seed 402 no face was produced so the Detailers were skipped. Not promotable as is.
+1. Calibration is the suspect: stage C amax came from 8 samples x ~48 tokens; recalibrate with full-size (832x1216, ~3952 tokens) sampler-step activations across sigma and with the LoRAs applied, check saturation per layer, and retest e12 static. If still divergent, reject static NVFP4 for V5 Turbo and move to cache/post-processing work.
 2. Then sweep layer count (e.g. 20, 28) with static margin 2.0-3.0 choosing layers by sensitivity AND with per-layer saturation check from stage C; keep block 0-1 and 26-27 in fp16.
 3. Combine the surviving checkpoint with AnimaTeaCache 0.1-0.3 (KSampler only) using fresh servers per variant. Then post-processing profiling (VAE, RRDBNet, PNG encode ~2 s, SAM/YOLO).
 Not started: Mixed Precision engine wiring (comfy_blackwell/precision.py), adaptive sampling step sweep, TensorRT RRDBNet (use isolated env), TaylorSeer/Cache-DiT study.

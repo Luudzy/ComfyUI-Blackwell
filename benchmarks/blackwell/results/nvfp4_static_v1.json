@@ -34,8 +34,18 @@
    "luma_ratio": 1.033,
    "contrast_ratio": 0.959,
    "saturation_ratio": 1.014,
-   "class": "E3",
-   "verdict": "same character and composition, details differ, KS -9%"
+   "class": "E3 (not promotable: Detailer behavior changes on 1 of 3 seeds, luma +15% median)",
+   "verdict": "same character and composition, details differ, KS -9%",
+   "seeds_402_403": {
+    "ks": [
+     16.68,
+     16.83
+    ],
+    "median_psnr_401_403": 16.3,
+    "median_ssim": 0.774,
+    "median_luma_ratio": 1.15,
+    "note": "seed 402: no face detected, both Detailers skipped (baseline ran FaceDetailer 8.4 s); seed 403: FaceDetailer ran, EyeDetailer skipped like baseline"
+   }
   },
   "v5_nvfp4_e12_dyn": {
    "layers": 12,
