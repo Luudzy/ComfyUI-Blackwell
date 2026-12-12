@@ -2,6 +2,12 @@
 
 Updated: 2026-12-12T05:33:18Z (Codex). State: HANDOFF_READY. Claude transferred the project after the 04:55 UTC quota check.
 
+## Ownership protocol (read first)
+- The single source of truth is `.blackwell-runs/owner.json`, managed by `benchmarks/blackwell/handoff/owner.py` (status | transfer | finished | validate | claim | gpu-acquire | gpu-release).
+- `launch_codex.ps1` starts Codex through `codex_wrapper.ps1`, which records the real exit with `owner.py finished <code>`. Claude then ends its own turn and Goal loop: the project Stop hook (`.claude/settings.local.json`, git-ignored) returns `continue:false` while the Codex process is alive. Claude must not poll, sleep or write waiting messages; it is woken only by the user or by one scheduled wake-up at the quota reset.
+- Codex must update this file and leave tracked edits committed before it exits. Then `owner.py validate` checks: process gone, no GPU lock, no benchmark server, final message newer than the transfer, this file updated, clean tracked tree. Only `validate` plus `claim` returns the workspace to Claude.
+- GPU: one heavy job at a time, held through `gpu.lock` (stale locks of dead processes are cleared). Check `owner.py status` before starting a server.
+
 ## Codex checkpoint (2026-12-12)
 
 - Work is on `blackwell-dev` at `0e339e34a` with local working-tree edits recorded below. Local `main` and `blackwell-v0.1.2` both point to `26f92c374`. Repo-local Git identity is Luudzy. The existing origin is Luudzy/ComfyUI-Blackwell.
