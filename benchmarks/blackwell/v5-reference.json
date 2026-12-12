@@ -1,0 +1,306 @@
+{
+  "2": {
+    "class_type": "KSampler",
+    "inputs": {
+      "model": [
+        "22",
+        0
+      ],
+      "positive": [
+        "5",
+        0
+      ],
+      "negative": [
+        "3",
+        0
+      ],
+      "latent_image": [
+        "53",
+        0
+      ],
+      "seed": 301,
+      "steps": 30,
+      "cfg": 4.5,
+      "sampler_name": "euler_ancestral",
+      "scheduler": "normal",
+      "denoise": 1
+    }
+  },
+  "3": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "22",
+        1
+      ],
+      "text": "worst quality, low quality, blurry, jpeg artifacts"
+    }
+  },
+  "5": {
+    "class_type": "CLIPTextEncode",
+    "inputs": {
+      "clip": [
+        "22",
+        1
+      ],
+      "text": "masterpiece, best quality, anime illustration, portrait of an adult woman in a navy winter coat, green eyes, short brown hair, looking at the viewer, soft daylight, snowy park background"
+    }
+  },
+  "7": {
+    "class_type": "VAEDecode",
+    "inputs": {
+      "samples": [
+        "2",
+        0
+      ],
+      "vae": [
+        "51",
+        0
+      ]
+    }
+  },
+  "10": {
+    "class_type": "UpscaleModelLoader",
+    "inputs": {
+      "model_name": "4x-AnimeSharp.pth"
+    }
+  },
+  "19": {
+    "class_type": "ImageUpscaleWithModel",
+    "inputs": {
+      "upscale_model": [
+        "10",
+        0
+      ],
+      "image": [
+        "44",
+        0
+      ]
+    }
+  },
+  "22": {
+    "class_type": "LoraLoader",
+    "inputs": {
+      "model": [
+        "55",
+        0
+      ],
+      "clip": [
+        "55",
+        1
+      ],
+      "lora_name": "BENCHMARK_A.safetensors",
+      "strength_model": 1,
+      "strength_clip": 0
+    }
+  },
+  "24": {
+    "class_type": "FaceDetailer",
+    "inputs": {
+      "image": [
+        "7",
+        0
+      ],
+      "model": [
+        "22",
+        0
+      ],
+      "clip": [
+        "22",
+        1
+      ],
+      "vae": [
+        "51",
+        0
+      ],
+      "positive": [
+        "5",
+        0
+      ],
+      "negative": [
+        "3",
+        0
+      ],
+      "bbox_detector": [
+        "25",
+        0
+      ],
+      "sam_model_opt": [
+        "26",
+        0
+      ],
+      "guide_size": 768,
+      "guide_size_for": true,
+      "max_size": 768,
+      "seed": 301,
+      "steps": 24,
+      "cfg": 5.5,
+      "sampler_name": "euler_ancestral",
+      "scheduler": "normal",
+      "denoise": 0.4,
+      "feather": 10,
+      "noise_mask": true,
+      "force_inpaint": true,
+      "bbox_threshold": 0.4,
+      "bbox_dilation": 10,
+      "bbox_crop_factor": 3,
+      "sam_detection_hint": "center-1",
+      "sam_dilation": 0,
+      "sam_threshold": 0.93,
+      "sam_bbox_expansion": 0,
+      "sam_mask_hint_threshold": 0.7,
+      "sam_mask_hint_use_negative": "False",
+      "drop_size": 10,
+      "wildcard": "",
+      "cycle": 1,
+      "inpaint_model": false,
+      "noise_mask_feather": 20,
+      "tiled_encode": false,
+      "tiled_decode": false
+    }
+  },
+  "25": {
+    "class_type": "UltralyticsDetectorProvider",
+    "inputs": {
+      "model_name": "bbox/face_yolov8m.pt"
+    }
+  },
+  "26": {
+    "class_type": "SAMLoader",
+    "inputs": {
+      "model_name": "sam_vit_b_01ec64.pth",
+      "device_mode": "AUTO"
+    }
+  },
+  "40": {
+    "class_type": "SaveImageAdvanced",
+    "inputs": {
+      "images": [
+        "19",
+        0
+      ],
+      "filename_prefix": "bw",
+      "format": "png",
+      "format.bit_depth": "8-bit",
+      "format.input_color_space": "sRGB",
+      "format.channels": "auto"
+    }
+  },
+  "44": {
+    "class_type": "FaceDetailer",
+    "inputs": {
+      "image": [
+        "24",
+        0
+      ],
+      "model": [
+        "22",
+        0
+      ],
+      "clip": [
+        "22",
+        1
+      ],
+      "vae": [
+        "51",
+        0
+      ],
+      "positive": [
+        "5",
+        0
+      ],
+      "negative": [
+        "3",
+        0
+      ],
+      "bbox_detector": [
+        "45",
+        0
+      ],
+      "sam_model_opt": [
+        "26",
+        0
+      ],
+      "guide_size": 512,
+      "guide_size_for": true,
+      "max_size": 512,
+      "seed": 301,
+      "steps": 16,
+      "cfg": 5,
+      "sampler_name": "dpmpp_2m",
+      "scheduler": "karras",
+      "denoise": 0.45,
+      "feather": 8,
+      "noise_mask": true,
+      "force_inpaint": true,
+      "bbox_threshold": 0.4,
+      "bbox_dilation": 4,
+      "bbox_crop_factor": 3,
+      "sam_detection_hint": "center-1",
+      "sam_dilation": 0,
+      "sam_threshold": 0.93,
+      "sam_bbox_expansion": 0,
+      "sam_mask_hint_threshold": 0.7,
+      "sam_mask_hint_use_negative": "False",
+      "drop_size": 10,
+      "wildcard": "",
+      "cycle": 1,
+      "inpaint_model": false,
+      "noise_mask_feather": 8,
+      "tiled_encode": false,
+      "tiled_decode": false
+    }
+  },
+  "45": {
+    "class_type": "UltralyticsDetectorProvider",
+    "inputs": {
+      "model_name": "bbox/eye_yolov8s.pt"
+    }
+  },
+  "49": {
+    "class_type": "AnimaBoosterLoader",
+    "inputs": {
+      "model_name": "One obsession_animaV5turbo.safetensors",
+      "sage_attention": "disabled",
+      "torch_compile": false
+    }
+  },
+  "50": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen_3_06b_base.safetensors",
+      "type": "stable_diffusion",
+      "device": "default"
+    }
+  },
+  "51": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "qwen_image_vae.safetensors"
+    }
+  },
+  "53": {
+    "class_type": "EmptyLatentImage",
+    "inputs": {
+      "width": 832,
+      "height": 1216,
+      "batch_size": 1
+    }
+  },
+  "55": {
+    "class_type": "LoraLoader",
+    "inputs": {
+      "model": [
+        "49",
+        0
+      ],
+      "clip": [
+        "50",
+        0
+      ],
+      "lora_name": "BENCHMARK_B.safetensors",
+      "strength_model": 0.8,
+      "strength_clip": 0
+    }
+  }
+}

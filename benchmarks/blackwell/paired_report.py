@@ -1,0 +1,104 @@
+"""Validate paired_v2 artifacts and stratify complete timings by actual crop counts."""
+import argparse
+from collections import defaultdict
+import json
+from pathlib import Path
+import re
+from statistics import median, quantiles
+
+from recover_dm import check_image, require, stages
+from workflow_audit import problems
+
+NODES = {"2": "sampler", "7": "decode", "24": "face", "44": "eye", "19": "upscale", "40": "save"}
+
+
+def distribution(numbers):
+    q = quantiles(numbers, n=4, method="inclusive") if len(numbers) > 1 else None
+    return {"n": len(numbers), "median_s": round(median(numbers), 4), "iqr_s": round(q[2] - q[0], 4) if q else None}
+
+
+def workload(row):
+    return row["face"]["refined"], row["eye"]["refined"]
+
+
+def exclusion(ref, row):
+    if any(abs(x["total"] - x["server_s"]) > 1 for x in (ref, row)):
+        return "client/server gap over 1 s"
+    if workload(ref) != workload(row):
+        return "refinement mismatch"
+    for stage in ("face", "eye"):
+        if any(x[stage]["refined"] == 0 and x[stage]["detector"] != "(no detections)" for x in (ref, row)):
+            return "detection without verified refinement"
+    return None
+
+
+def load(folder):
+    graph = json.loads((folder / "graph.json").read_bytes())
+    require(not problems(graph), "conditioning")
+    rows = [json.loads(s) for s in (folder / "data.jsonl").read_text().splitlines()]
+    log = (folder / "server.log").read_text(errors="replace")
+    parts = log.split("got prompt")[1:]
+    require(len(rows) == len(parts) > 1 and len({r["seed"] for r in rows}) == len(rows), "partial or duplicate")
+    require("Anima prepared for dynamic VRAM" in log, "DynamicVRAM")
+    for i, (row, section) in enumerate(zip(rows, parts)):
+        seed = row["seed"]
+        require(row["profile"] == folder.name and row["status"] == "success" and row["warmup"] == (i == 0), "status")
+        require(stages(section) == (row["face"], row["eye"]) and "30/30" in section, "stage evidence")
+        server = re.findall(r"Prompt executed in ([\d.]+) seconds", section)
+        require(len(server) == 1, "completion count")
+        row["server_s"] = float(server[0])
+        for node in graph.values():
+            if "seed" in node["inputs"]:
+                node["inputs"]["seed"] = seed
+        path = folder / f"s{seed}_n40.png"
+        require(check_image(path, (3328, 4864), graph) == row["sha256"], "PNG hash")
+        require(all(row["nodes"].get(k, 0) > 0 for k in NODES), "cached node")
+    monitor = [json.loads(s) for s in (folder / "monitor.jsonl").read_text().splitlines()]
+    system = json.loads((folder / "system.json").read_bytes())["system"]
+    stats = {k: system[k] for k in ("comfyui_version", "pytorch_version")}
+    stats.update(max_temp_c=max(r[1] for r in monitor), min_free_ram_mib=min(r[2] for r in monitor),
+                 peak_vram_mib=max(r[3] for r in monitor), min_free_disk_mib=min(r[4] for r in monitor),
+                 max_monitor_gap_s=round(max(b[0] - a[0] for a, b in zip(monitor, monitor[1:])), 3))
+    return graph, rows, stats
+
+
+def report(path, profiles):
+    reference, refs, _ = load(path / "BALANCED")
+    report = {}
+    for profile in profiles:
+        graph, rows, telemetry = load(path / profile)
+        require([r["seed"] for r in rows] == [r["seed"] for r in refs], "inconsistent seed order")
+        if profile == "HYPERSPEED":
+            for nid, target, threshold in (("102", "2", 0.20), ("103", "24", 0.25)):
+                patch = graph.pop(nid)
+                require(patch["class_type"] == "AnimaTeaCache" and patch["inputs"]["threshold"] == threshold, "cache")
+                require(graph[target]["inputs"]["model"] == [nid, 0], "cache connection")
+                graph[target]["inputs"]["model"] = patch["inputs"]["model"]
+            require(graph["40"]["inputs"].pop("format.compression_level") == 1, "PNG")
+        require(graph == reference, "unexpected workflow difference")
+        groups = defaultdict(list)
+        for ref, row in zip(refs[1:], rows[1:]):
+            reason = exclusion(ref, row)
+            if reason:
+                row["excluded"] = reason
+                continue
+            faces, eyes = workload(row)
+            groups[f"faces={faces},eyes={eyes}"].append((ref, row))
+        strata = {}
+        for key, pairs in groups.items():
+            strata[key] = {
+                "seeds": [r["seed"] for _, r in pairs],
+                "client": distribution([r["total"] for _, r in pairs]),
+                "paired_difference_vs_balanced": distribution([r["total"] - b["total"] for b, r in pairs]),
+                "stage_s": {name: distribution([r["nodes"][k] for _, r in pairs])["median_s"] for k, name in NODES.items()},
+            }
+        report[profile] = dict(telemetry=telemetry, groups=strata, rows=rows)
+    return report
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("folder", type=Path)
+    p.add_argument("--profiles", nargs="+", default=["BALANCED", "HYPERSPEED", "QUALITY", "PORTABLE"])
+    args = p.parse_args()
+    print(json.dumps(report(args.folder, args.profiles), indent=2))

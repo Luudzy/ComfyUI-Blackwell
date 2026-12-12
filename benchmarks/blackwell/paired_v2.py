@@ -1,0 +1,178 @@
+"""Run isolated V5 Turbo servers sequentially, with one cold warmup per profile and verified PNGs."""
+import argparse
+import asyncio
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from urllib.request import urlopen
+
+import psutil
+import pynvml as nv
+
+from recover_dm import check_image, require, stages
+from run_ws import run
+from workflow_audit import assign_prompts, NEGATIVE
+
+ROOT = Path(__file__).resolve().parents[2]
+RUNS = ROOT / ".blackwell-runs"
+OWNER = Path(__file__).resolve().parent / "handoff" / "owner.py"
+URL = "http://127.0.0.1:8190"
+PROMPT = ("masterpiece, best quality, anime illustration, portrait of an adult woman in a navy winter coat, "
+          "green eyes, short brown hair, looking at the viewer, soft daylight, snowy park background")
+PROFILES = ("BALANCED", "HYPERSPEED", "QUALITY", "PORTABLE")
+
+
+def workflow(source, profile, loras=None):
+    graph = json.loads(source.read_bytes())
+    require(graph["49"]["inputs"]["model_name"] == "One obsession_animaV5turbo.safetensors", "V5 Turbo required")
+    for key in ("91", "92"):
+        graph.pop(key, None)
+    if loras:
+        for nid, filename in zip(("22", "55"), loras):
+            graph[nid]["inputs"]["lora_name"] = filename
+    assign_prompts(graph, PROMPT, NEGATIVE)
+    for nid, params in {
+        "2": dict(steps=30, cfg=4.5, sampler_name="euler_ancestral", scheduler="normal"),
+        "24": dict(guide_size=768, steps=24, denoise=0.4, bbox_threshold=0.4),
+        "44": dict(guide_size=512, steps=16, denoise=0.45, bbox_threshold=0.4),
+        "53": dict(width=832, height=1216, batch_size=1),
+        "10": dict(model_name="4x-AnimeSharp.pth"),
+        "40": dict(format="png"),
+    }.items():
+        require(params.items() <= graph[nid]["inputs"].items(), f"non-reference settings at {nid}")
+    if profile == "HYPERSPEED":
+        for target, new, threshold in (("2", "102", 0.20), ("24", "103", 0.25)):
+            require(new not in graph, "cache node collision")
+            inputs = graph[target]["inputs"]
+            graph[new] = {"class_type": "AnimaTeaCache", "inputs": {
+                "model": inputs["model"], "threshold": threshold, "teacache_version": "v1 (Legacy Fast)",
+                "adaptive_mode": True, "early_steps_factor": 0.4, "late_steps_factor": 1.8,
+                "start_percent": 0, "end_percent": 1, "cache_device": "cuda"}}
+            inputs["model"] = [new, 0]
+        graph["40"]["inputs"]["format.compression_level"] = 1
+    return graph
+
+
+async def monitor(device, folder):
+    while True:
+        temp = nv.nvmlDeviceGetTemperature(device, nv.NVML_TEMPERATURE_GPU)
+        ram = psutil.virtual_memory().available >> 20
+        disk = shutil.disk_usage(folder).free >> 20
+        mem = nv.nvmlDeviceGetMemoryInfo(device).used >> 20
+        sample = [time.time(), temp, ram, mem, disk]
+        with (folder / "monitor.jsonl").open("a") as f:
+            print(json.dumps(sample), file=f)
+        require(temp < 85 and ram > 1500 and disk > 3000, "resource limit reached")
+        await asyncio.sleep(1)
+
+
+async def batch(folder, profile, graph, seeds, portable):
+    root = portable / "ComfyUI" if profile == "PORTABLE" else ROOT
+    python = portable / "python_embeded" / "python.exe" if profile == "PORTABLE" else Path(sys.executable)
+    for sub in ("user", "input", "custom_nodes", "output"):
+        (folder / sub).mkdir()
+    extra = folder / "paths.yaml"
+    extra.write_text(f"benchmark:\n  custom_nodes: {(ROOT / 'custom_nodes').as_posix()}\n", encoding="utf-8")
+    cmd = [str(python), "-B", "-u", str(root / "main.py"), "--listen", "127.0.0.1", "--port", "8190",
+           "--offline", "--disable-auto-launch", "--base-directory", str(folder), "--user-directory", str(folder / "user"),
+           "--models-directory", str(portable / "ComfyUI" / "models"), "--extra-model-paths-config", str(extra),
+           "--disable-all-custom-nodes", "--whitelist-custom-nodes", "ANIMA_BOOSTER", "comfyui-impact-pack", "comfyui-impact-subpack"]
+    if profile == "PORTABLE":
+        cmd.append("--windows-standalone-build")
+    if profile in ("BALANCED", "HYPERSPEED"):
+        cmd.extend(["--fast", "fp16_accumulation", "--use-ck-attention"])
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 8190))
+    log = folder / "server.log"
+    with log.open("xb") as output:
+        proc = psutil.Popen(cmd, cwd=folder, stdout=output, stderr=subprocess.STDOUT,
+                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", YOLO_CONFIG_DIR=str(folder / "yolo")))
+    try:
+        for _ in range(150):
+            require(proc.poll() is None, f"startup failed: {log}")
+            try:
+                with urlopen(URL + "/system_stats", timeout=2) as response:
+                    stats = json.load(response)
+                break
+            except OSError:
+                await asyncio.sleep(1)
+        else:
+            raise TimeoutError(str(log))
+        (folder / "system.json").write_text(json.dumps(stats))
+        for index, seed in enumerate(seeds):
+            for node in graph.values():
+                if "seed" in node["inputs"]:
+                    node["inputs"]["seed"] = seed
+            total, times = await asyncio.wait_for(run(URL, graph, seed, folder), timeout=400)
+            for key in ("2", "7", "24", "44", "19", "40"):
+                require(times.get(key, 0) > 0, f"cached or missing node {key}")
+            digest = check_image(folder / f"s{seed}_n40.png", (3328, 4864), graph)
+            text = log.read_text(errors="replace")
+            section = text.split("got prompt")[-1]
+            require("Prompt executed in" in section and "30/30" in section, "missing completion")
+            require("Anima prepared for dynamic VRAM" in text, "no DynamicVRAM evidence")
+            face, eye = stages(section)
+            row = dict(profile=profile, seed=seed, warmup=index == 0, total=total, nodes=times,
+                       face=face, eye=eye, sha256=digest, status="success")
+            with (folder / "data.jsonl").open("a") as f:
+                print(json.dumps(row), file=f)
+            print(profile, seed, round(total, 2), face["refined"], eye["refined"], flush=True)
+    finally:
+        if proc.poll() is None:
+            children = proc.children(recursive=True)
+            for child in reversed(children):
+                if child.is_running():
+                    child.terminate()
+            psutil.wait_procs(children, timeout=8)
+            if proc.poll() is None:
+                proc.terminate()
+            proc.wait(timeout=10)
+
+
+async def main(args):
+    require(subprocess.check_output(["git", "-C", ROOT, "branch", "--show-current"]).strip() == b"blackwell-dev", "branch")
+    nv.nvmlInit()
+    device = nv.nvmlDeviceGetHandleByIndex(0)
+    require(nv.nvmlDeviceGetCudaComputeCapability(device) == (12, 0), "expected SM120")
+    require(len(set(args.seeds)) == len(args.seeds) and len(args.seeds) > 1, "warmup plus unique seeds required")
+    for p in psutil.process_iter(["name", "cmdline"]):
+        if (p.info["name"] or "").lower() in ("python.exe", "pythonw.exe"):
+            require(not any(Path(x).name in ("main.py", "run_ws.py", "make_nvfp4_v5.py", "layer_sensitivity_v2.py")
+                            for x in (p.info["cmdline"] or [])), f"check PID {p.pid} before GPU use")
+    require(args.name and args.name not in (".", "..") and Path(args.name).name == args.name, "expected a new run name")
+    folder = RUNS / "v2" / args.name
+    folder.mkdir(parents=True, exist_ok=False)
+    subprocess.run([sys.executable, OWNER, "gpu-acquire", "paired_v2"], check=True)
+    try:
+        for profile in args.profiles:
+            dest = folder / profile
+            dest.mkdir()
+            graph = workflow(args.source, profile, args.loras)
+            (dest / "graph.json").write_text(json.dumps(graph))
+            watcher = asyncio.create_task(monitor(device, dest))
+            task = asyncio.create_task(batch(dest, profile, graph, args.seeds, args.portable))
+            done, pending = await asyncio.wait((watcher, task), return_when=asyncio.FIRST_COMPLETED)
+            for job in pending:
+                job.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+            for job in done:
+                job.result()
+    finally:
+        nv.nvmlShutdown()
+        subprocess.run([sys.executable, OWNER, "gpu-release"], check=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("name")
+    parser.add_argument("--source", type=Path, default=RUNS / "dm" / "fx_base.json")
+    parser.add_argument("--loras", nargs=2, help="LoRA file names at nodes 22 and 55, respectively")
+    parser.add_argument("--portable", type=Path, default=Path("F:/ComfyUI_windows_portable"))
+    parser.add_argument("--seeds", type=int, nargs="+", required=True, help="first seed is excluded as warmup")
+    parser.add_argument("--profiles", nargs="+", choices=PROFILES, default=PROFILES)
+    asyncio.run(main(parser.parse_args()))
