@@ -37,7 +37,16 @@ baseline_v5turbo_2026-12-11.json (Portable 60.2 s, QUALITY 51.5, BALANCED 35.1 m
 benchmarks/blackwell/calib_server.py + calib_analyze.py record real activations (3952-token sampler, Detailer crops, LoRAs). Recalibrated 12-layer static NVFP4 (v5_nvfp4_e12r): KSampler 16.7 s (-9%) but PSNR 16.1 / SSIM 0.74 / luma x1.20 vs BASE on seeds 401-403. Noise floor of accepted approximations vs BASE: QUALITY(bf16) 22.7 dB/SSIM 0.86; TeaCache K 38.1 dB/0.989; TeaCache 0.3 23.7 dB/0.93. Calibration is not the cause; W4A4 NVFP4 MLP on V5 Turbo is R. Possible new hypotheses only: NVFP4 weights with fp16 activations plus low-rank correction (SVDQuant-style), or layer2-only in blocks 3-10; low priority (gain <= 9% KSampler).
 Quota statusline works: quota.json showed five_hour 74% / seven_day 46% at 04:42 UTC. Codex launcher test (read-only) succeeded with the unelevated sandbox (the elevated one fails with ACL error 5).
 
-## Next exact step (REVISED)
+## TeaCache results (this session, results/teacache_ksampler_v2.json)
+K 0.20: PSNR 35.2 / SSIM 0.983, KSampler 16.4 s. K 0.25: PSNR 32.6, KSampler ~14.9 s. K 0.30: cliff (23.7). K 0.25 + FaceDetailer TeaCache 0.20: FaceDetailer 9.3 -> 3.1-3.8 s, total 23.6-29.5 s (BALANCED median 35.1), PSNR 33.0/SSIM 0.979 (workflow .blackwell-runs/daily_tcKF.json). Seed 401 eye colour changed yellow->green already with K-only 0.25 (visual drift, not blur). Helper scripts: benchmarks/blackwell/handoff/workflow_batch.sh <seeds> <names...> (one server, one run log per name in .blackwell-runs/run_<name>.log, images in out_<name>), variant_pipeline.sh.
+
+## Next exact step (REVISED 2)
+1. Validate tcKF vs BASE on UNSEEN seeds 411-414 (BASE must be run on those seeds first: build daily_BASE is daily_v5.json). Review face/eye crops visually (crop script idea: cv2 crop of out_*/sNNN_n40.png, face approx y 700-1500, x 1000-2400 on 3328x4864) and check Detailers ran.
+2. Try EyeDetailer TeaCache only if it runs often (it ran 1 of 3 seeds); try K 0.20 + Face 0.15/0.25; TaylorSeer/Cache-DiT study (licenses!).
+3. Post-processing: PNG save ~1.8 s, upscale 2.9 s, SAM/YOLO inside Detailer, VAE; then adaptive steps (24/20) as a separate class.
+Previous revised step (a) is covered by 1-2 above.
+
+## Next exact step (REVISED, superseded)
 Skip the NVFP4 items below. Go to: (a) TeaCache KSampler-only thresholds 0.1/0.15/0.2 (variant_pipeline-style: fresh server per variant, seeds 401-405, compare to out_BASE; K variant already measured: -1.6 s, 38 dB), selective TeaCache in FaceDetailer; (b) post-processing: PNG save ~2 s, 4x-AnimeSharp ~3 s, VAE, SAM/YOLO; (c) Detailer cost (Face ~10 s): profile steps vs crop size; (d) adaptive sampling step sweep as a separate classed experiment. Old plan kept for reference:
 
 ## (old) Next exact step
