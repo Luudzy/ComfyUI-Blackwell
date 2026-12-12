@@ -166,6 +166,8 @@ def load_ckpt(path):
 def valid_record(rec):
     def finite(v):
         return all(math.isfinite(x) for x in (v if isinstance(v, (list, tuple)) else [v]))
+    if "stage_c" in rec:
+        return bool(rec["stage_c"]) and all(finite([r["amax"], r["rms"]]) for r in rec["stage_c"])
     if "stage_a" in rec:
         return bool(rec["stage_a"]) and all(finite(r["w_max_a_max"]) and finite(r["w_only"]) for r in rec["stage_a"])
     return finite([rec["rel_err"], rec["cosine"], rec["worst_rel_err"]])
@@ -230,6 +232,30 @@ def stage_a_chunk(runner, dm, store, samples, layers):
     return acc
 
 
+def stage_c(runner, dm, samples, layers, ckdir):
+    """Activation amplitude per layer, per calibration sample and sigma: input for static activation scales."""
+    path = os.path.join(ckdir, "stage_c.jsonl")
+    done = load_ckpt(path)
+    todo = [n for n in layers if n not in done]
+    if todo:
+        acc = {n: [] for n in todo}
+        hooks = []
+        for n in todo:
+            def hook(m, inp, out, n=n):
+                x = inp[0].float()
+                acc[n].append({"amax": x.abs().max().item(), "rms": x.pow(2).mean().sqrt().item(), "tokens": x.shape[-2] if x.dim() > 1 else 1})
+            hooks.append(dm.get_submodule(n).register_forward_hook(hook))
+        for s in samples:
+            runner.denoise(s)
+            for n in todo:
+                acc[n][-1]["sigma_frac"] = s["sigma_frac"]
+        for h in hooks:
+            h.remove()
+        append_ckpt(path, [{"layer": n, "stage_c": v, "seconds": 0} for n, v in acc.items()])
+    done = load_ckpt(path)
+    return {n: done[n]["stage_c"] for n in layers if n in done}
+
+
 def stage_b(runner, dm, store, samples, layers, refs, ckdir):
     path = os.path.join(ckdir, "stage_b.jsonl")
     res = {n: {k: v for k, v in r.items() if k not in ("layer", "seconds")} for n, r in load_ckpt(path).items()}
@@ -266,6 +292,7 @@ def main():  # noqa: C901
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--stage", default="ab")
+    ap.add_argument("--clip", default=None, help="text encoder file; default is the one bundled with the 29B V1 checkpoint")
     ap.add_argument("--unet", default=None, help="diffusion model file; default is the Anima 29B V1 checkpoint")
     ap.add_argument("--blocks", default="auto")
     ap.add_argument("--roles", default=",".join(ROLES))
@@ -275,9 +302,11 @@ def main():  # noqa: C901
     ap.add_argument("--encode-only", action="store_true")
     ap.add_argument("--restart", action="store_true", help="discard an existing checkpoint with a different identity")
     a = ap.parse_args()
-    global UNET
+    global UNET, CLIP
     if a.unet:
         UNET = a.unet
+    if a.clip:
+        CLIP = a.clip
     if a.blocks == "auto":
         with safetensors.safe_open(UNET, framework="pt") as sf:
             nblocks = 1 + max(int(k.split("blocks.")[1].split(".")[0]) for k in sf.keys() if ".blocks." in k)
@@ -285,12 +314,12 @@ def main():  # noqa: C901
     b0, b1 = map(int, a.blocks.split("-"))
     layers = [f"blocks.{b}.{r}" for b in range(b0, b1 + 1) for r in a.roles.split(",")]
     t0 = time.time()
-    cache = a.out + f".inputs{a.n_cal}-{a.n_val}-{a.seed}.pt"
+    cache = a.out + f".inputs{a.n_cal}-{a.n_val}-{a.seed}-{hashlib.sha256(CLIP.encode()).hexdigest()[:6]}.pt"
     if a.encode_only:
         torch.save(encode_all(a.n_cal, a.n_val, a.seed), cache)
         return
     if not os.path.exists(cache):
-        subprocess.run([sys.executable, os.path.abspath(__file__), a.out, "--encode-only", "--n-cal", str(a.n_cal), "--n-val", str(a.n_val), "--seed", str(a.seed)], check=True)
+        subprocess.run([sys.executable, os.path.abspath(__file__), a.out, "--encode-only", "--clip", CLIP, "--n-cal", str(a.n_cal), "--n-val", str(a.n_val), "--seed", str(a.seed)], check=True)
     conds, samples = torch.load(cache, weights_only=False)
     ckdir = a.out + ".ckpt"
     ident = {"algo_version": ALGO_VERSION, "model": file_id(UNET), "inputs": hashlib.sha256(open(cache, "rb").read()).hexdigest()[:16],
@@ -315,6 +344,9 @@ def main():  # noqa: C901
         report["stage_a"] = stage_a(runner, dm, store, cal, layers, ckdir)
         print("stage A done", round(time.time() - t0), "s", flush=True)
         json.dump(report, open(a.out, "w"))
+    if "c" in a.stage:
+        report["stage_c"] = stage_c(runner, dm, cal, layers, ckdir)
+        json.dump(report, open(a.out, "w"))
     if "b" in a.stage:
         refs = [runner.denoise(s) for s in val]
         bad = [i for i, r in enumerate(refs) if not torch.isfinite(r).all()]
@@ -327,4 +359,6 @@ def main():  # noqa: C901
     json.dump(report, open(a.out, "w"))
 
 
-main()
+
+if __name__ == "__main__":
+    main()

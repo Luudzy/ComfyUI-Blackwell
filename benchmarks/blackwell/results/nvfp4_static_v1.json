@@ -1,0 +1,54 @@
+{
+ "meta": {
+  "date": "2026-12-12",
+  "flags": "--fast fp16_accumulation --use-ck-attention",
+  "workflow": "daily V5 Turbo, seed 401, same LoRAs",
+  "ref": "BALANCED seed 401 (baseline_v5turbo_2026-12-11.json round 1: total 41.63, ks 18.53, face 10.36, eye 6.76)",
+  "note": "single seed; executor cache excluded because KSampler (node 2) appears in per-node times of every run"
+ },
+ "candidates": {
+  "v5_nvfp4_mlp48_static": {
+   "layers": 46,
+   "static_scales": 46,
+   "margin": 1.5,
+   "ks": 14.36,
+   "total": 26.37,
+   "psnr": 13.05,
+   "ssim": 0.532,
+   "luma_ratio": 1.373,
+   "detailers": "EyeDetailer and second FaceDetailer did not run (no face in output)",
+   "class": "R",
+   "verdict": "different subject, composition lost"
+  },
+  "v5_nvfp4_e12_static": {
+   "layers": 12,
+   "static_scales": 12,
+   "margin": 2,
+   "max_err": 0.002,
+   "ks": 16.81,
+   "face": 9.19,
+   "eye": 6.31,
+   "total": 37.5,
+   "psnr": 15.61,
+   "ssim": 0.774,
+   "luma_ratio": 1.033,
+   "contrast_ratio": 0.959,
+   "saturation_ratio": 1.014,
+   "class": "E3",
+   "verdict": "same character and composition, details differ, KS -9%"
+  },
+  "v5_nvfp4_e12_dyn": {
+   "layers": 12,
+   "static_scales": 0,
+   "ks": 17.07,
+   "face": 9.09,
+   "eye": 6.36,
+   "total": 37.74,
+   "psnr": 12.76,
+   "ssim": 0.686,
+   "luma_ratio": 1.087,
+   "class": "E3/R",
+   "verdict": "worse than static at the same layers, no speed gain"
+  }
+ }
+}
