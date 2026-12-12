@@ -1,0 +1,42 @@
+{
+ "meta": {
+  "date": "2026-12-12",
+  "classification": "NOT a transparent engine optimisation: it changes the workflow parameter (steps) and the output image",
+  "workflow": "daily V5 Turbo BALANCED, only KSampler steps changed, seeds 411-414, reference out_v5 (30 steps)"
+ },
+ "steps": {
+  "16": {
+   "ks_s": [
+    9.5,
+    9.56,
+    9.48,
+    9.48
+   ],
+   "psnr": 11,
+   "ssim": 0.597,
+   "note": "KSampler -46%; seed 412 turned into a different composition (hair, outfit, pose) of similar visual quality"
+  },
+  "20": {
+   "ks_s": [
+    11.71,
+    11.81,
+    11.87,
+    11.77
+   ],
+   "psnr": 10.4,
+   "ssim": 0.627,
+   "note": "KSampler -33%"
+  },
+  "24": {
+   "ks_s": [
+    15.31,
+    14.12,
+    13.93,
+    14.1
+   ],
+   "psnr": 11.3,
+   "ssim": 0.651
+  }
+ },
+ "findings": "euler_ancestral gives a different trajectory with fewer steps, so every seed yields a different image (PSNR ~11 dB): fidelity to the 30-step result is lost, not just detail. Detailer outcome also changes per seed (face present/absent), so totals are not comparable. Perceptual quality of single images looked comparable (seed 412 at 16 steps). A fair evaluation needs a distribution-level study (prompt fidelity, diversity, artefact rate over many seeds), not PSNR. Not part of HYPERSPEED; offered as a separate user-visible choice."
+}

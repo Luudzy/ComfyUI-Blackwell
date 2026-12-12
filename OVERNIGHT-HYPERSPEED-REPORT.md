@@ -76,5 +76,8 @@ The next cache experiment is to measure first-order residual prediction against 
 ## Detailer profile (Claude, after the quota reset)
 results/detailer_profile_v1.json: on seed 421 the Detailers spend 94% of their time in sampling (8.4 of 8.9 s); SAM about 1.0 s; YOLO, VAE and paste about 1.4 s. Fixed stages besides the main KSampler: 4x upscale 2.9 s, PNG save 0.4-3 s, SAM/YOLO/VAE about 2 s, so the floor outside the sampler is about 6 s. 10 s total is not reachable without removing work.
 
+## Adaptive sampling (separate class, changes the output)
+results/adaptive_steps_v1.json: KSampler 14.1 s at 24 steps, 11.8 s at 20, 9.5 s at 16 (BALANCED 30 steps: about 17.6 s). Every seed becomes a different image (PSNR about 11, SSIM 0.6) with comparable single-image quality; Detailer outcomes change too. It cannot be called equivalent; it is a user parameter choice, not part of HYPERSPEED.
+
 ## Pending
 See benchmarks/blackwell/HANDOFF-CODEX.md.
