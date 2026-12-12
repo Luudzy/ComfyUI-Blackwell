@@ -24,3 +24,8 @@
 - Ran the two TeaCache threshold variants, the five-seed alternating holdout, the eye-refinement probes, and the KSampler-only pilot sequentially. Reviewed face and eye crops and kept the cache recipes experimental.
 - Verified PNG pixels and metadata on four API pairs. Added a regression test for the legacy omitted control. The focused suite passed 13 tests.
 - Measured the 4x-AnimeSharp autocast scopes with equal output and equivalent time and memory. Recorded the next predictive-cache experiment and retained the raw measurements locally.
+
+### V2 recovery
+
+- Verified all 64 historical submissions including warmups in run2/run4 and 192 PNG artifacts. Preserved the incomplete run5 and both sensitivity datasets.
+- Traced the UI graph through reroutes, paired outputs and conditioning branches. Eleven regression tests passed. Converted a read-only UI source and rechecked its hash. The current eye denoise differs from the historical reference (0.31 vs 0.45). Keep the benchmark at 0.45 for all profiles.

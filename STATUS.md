@@ -133,3 +133,7 @@ Conclusion: native FP4 tensor cores are real (3-5x on large GEMMs) and are the o
 - K 0.20 + Face 0.25 + PNG 1 reached 21.11 s vs 24.85 s against BALANCED on five held-out seeds. Seed 421 lost eye refinement. K 0.20 alone also lost it on 421 and 415. Cache promotion remains blocked.
 - Save Image (Advanced) PNG level 1 verified through the API. Decoded pixels and metadata were identical. Median save time 1.97 to 0.44 s, file size 6.96 to 8.65 MB. Focused unit suite 13 passed.
 - One autocast context across 4x-AnimeSharp tiles reproduced the output exactly and showed no speedup. Next experiment and local artifacts are recorded in the Codex handoff.
+
+## 2026-12-12 V2 audit
+
+Supersedes earlier daily quality claims and mixed totals. See [provenance and recovery](benchmarks/blackwell/results/INVERTED-CONDITIONING.md). A new paired pilot is in progress. HYPERSPEED remains E3. Stable profiles unchanged.
