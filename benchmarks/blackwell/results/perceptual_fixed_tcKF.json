@@ -1,0 +1,357 @@
+{
+ "images": {
+  "s415_n40.png": {
+   "pixel_equal": false,
+   "numeric": {
+    "psnr": 26.517789517320107,
+    "ssim": 0.9453081701140408
+   },
+   "composition": {
+    "thumb_ssim": 0.9947224995594711,
+    "layout_dist": 0.8958333134651184,
+    "edge_iou": 0.8187588152327221
+   },
+   "quality_nr": {
+    "sharp": 0.9625209399330541,
+    "hf_energy": 0.9583187340892878,
+    "colorful": 1.0156507054980182,
+    "clipped_ref": 0.2889652020535488,
+    "clipped_cand": 0.2993411786160488
+   },
+   "refinement": {
+    "face": {
+     "n_ref": 1,
+     "n_cand": 1,
+     "conf_ref": 0.7417884469032288,
+     "conf_cand": 0.7470338344573975,
+     "best_iou": 0.9857590564901285
+    },
+    "eye": {
+     "n_ref": 2,
+     "n_cand": 2,
+     "conf_ref": 0.8059471845626831,
+     "conf_cand": 0.8120336532592773,
+     "best_iou": 0.971386028345427
+    }
+   }
+  },
+  "s421_n40.png": {
+   "pixel_equal": false,
+   "numeric": {
+    "psnr": 31.334632740592415,
+    "ssim": 0.9720454210475583
+   },
+   "composition": {
+    "thumb_ssim": 0.9968751499447159,
+    "layout_dist": 0.4583333432674408,
+    "edge_iou": 0.845422116527943
+   },
+   "quality_nr": {
+    "sharp": 0.979867992053341,
+    "hf_energy": 0.9758525565636259,
+    "colorful": 1.0026424447784201,
+    "clipped_ref": 0.03360491918648786,
+    "clipped_cand": 0.03427556458755061
+   },
+   "refinement": {
+    "face": {
+     "n_ref": 0,
+     "n_cand": 0,
+     "conf_ref": 0,
+     "conf_cand": 0,
+     "best_iou": 0.0
+    },
+    "eye": {
+     "n_ref": 2,
+     "n_cand": 2,
+     "conf_ref": 0.798926591873169,
+     "conf_cand": 0.7745248675346375,
+     "best_iou": 0.9938513232623988
+    }
+   }
+  },
+  "s441_n40.png": {
+   "pixel_equal": false,
+   "numeric": {
+    "psnr": 21.108258912658965,
+    "ssim": 0.8142769800446721
+   },
+   "composition": {
+    "thumb_ssim": 0.9684828802967266,
+    "layout_dist": 2.902777671813965,
+    "edge_iou": 0.64190093708166
+   },
+   "quality_nr": {
+    "sharp": 0.8859892791340792,
+    "hf_energy": 0.873592224938472,
+    "colorful": 1.008076491686186,
+    "clipped_ref": 0.2326909115439967,
+    "clipped_cand": 0.2190760562294408
+   },
+   "refinement": {
+    "face": {
+     "n_ref": 0,
+     "n_cand": 1,
+     "conf_ref": 0,
+     "conf_cand": 0.47090137004852295,
+     "best_iou": 0.0
+    },
+    "eye": {
+     "n_ref": 1,
+     "n_cand": 2,
+     "conf_ref": 0.8314505219459534,
+     "conf_cand": 0.847170352935791,
+     "best_iou": 0.9306571029993773
+    }
+   }
+  },
+  "s442_n40.png": {
+   "pixel_equal": false,
+   "numeric": {
+    "psnr": 28.95508363960161,
+    "ssim": 0.941260786020501
+   },
+   "composition": {
+    "thumb_ssim": 0.9933512961756535,
+    "layout_dist": 0.6770833134651184,
+    "edge_iou": 0.7575868372943327
+   },
+   "quality_nr": {
+    "sharp": 0.938312343694035,
+    "hf_energy": 0.9517699032813939,
+    "colorful": 0.9999170332004699,
+    "clipped_ref": 0.25934640984786184,
+    "clipped_cand": 0.2612533878218307
+   },
+   "refinement": {
+    "face": {
+     "n_ref": 1,
+     "n_cand": 1,
+     "conf_ref": 0.8641211986541748,
+     "conf_cand": 0.8724715709686279,
+     "best_iou": 0.9866809943512044
+    },
+    "eye": {
+     "n_ref": 2,
+     "n_cand": 2,
+     "conf_ref": 0.8131497502326965,
+     "conf_cand": 0.8063089847564697,
+     "best_iou": 0.9388210110677091
+    }
+   }
+  },
+  "s443_n40.png": {
+   "pixel_equal": false,
+   "numeric": {
+    "psnr": 26.653977164432106,
+    "ssim": 0.9403065773554291
+   },
+   "composition": {
+    "thumb_ssim": 0.9930284377765431,
+    "layout_dist": 1.0,
+    "edge_iou": 0.806966618287373
+   },
+   "quality_nr": {
+    "sharp": 0.9396102662749393,
+    "hf_energy": 0.9446879243932458,
+    "colorful": 1.007798259964385,
+    "clipped_ref": 0.15904909203409667,
+    "clipped_cand": 0.16025663677014804
+   },
+   "refinement": {
+    "face": {
+     "n_ref": 1,
+     "n_cand": 1,
+     "conf_ref": 0.8365633487701416,
+     "conf_cand": 0.8389905691146851,
+     "best_iou": 0.9791675410006747
+    },
+    "eye": {
+     "n_ref": 2,
+     "n_cand": 2,
+     "conf_ref": 0.8033469319343567,
+     "conf_cand": 0.8039713501930237,
+     "best_iou": 0.9834767876973711
+    }
+   }
+  },
+  "s444_n40.png": {
+   "pixel_equal": false,
+   "numeric": {
+    "psnr": 30.288997593123987,
+    "ssim": 0.9685853555921223
+   },
+   "composition": {
+    "thumb_ssim": 0.9963032058148132,
+    "layout_dist": 0.6666666865348816,
+    "edge_iou": 0.8318863456985004
+   },
+   "quality_nr": {
+    "sharp": 0.9625320426365332,
+    "hf_energy": 0.9701116245905436,
+    "colorful": 0.9964769588761064,
+    "clipped_ref": 0.13815085221881326,
+    "clipped_cand": 0.1380696779320597
+   },
+   "refinement": {
+    "face": {
+     "n_ref": 1,
+     "n_cand": 1,
+     "conf_ref": 0.8831766843795776,
+     "conf_cand": 0.8801701664924622,
+     "best_iou": 0.9965270863362861
+    },
+    "eye": {
+     "n_ref": 2,
+     "n_cand": 2,
+     "conf_ref": 0.845392107963562,
+     "conf_cand": 0.8299158215522766,
+     "best_iou": 0.9699617390721215
+    }
+   }
+  },
+  "s445_n40.png": {
+   "pixel_equal": false,
+   "numeric": {
+    "psnr": 28.47906646981203,
+    "ssim": 0.9575641524706755
+   },
+   "composition": {
+    "thumb_ssim": 0.9943404677236524,
+    "layout_dist": 0.7569444179534912,
+    "edge_iou": 0.8245814307458144
+   },
+   "quality_nr": {
+    "sharp": 0.9825369905955754,
+    "hf_energy": 0.975166206994931,
+    "colorful": 1.0089467944235453,
+    "clipped_ref": 0.20960695830433956,
+    "clipped_cand": 0.21017758759409794
+   },
+   "refinement": {
+    "face": {
+     "n_ref": 1,
+     "n_cand": 1,
+     "conf_ref": 0.859943151473999,
+     "conf_cand": 0.8638654947280884,
+     "best_iou": 0.991218693188007
+    },
+    "eye": {
+     "n_ref": 2,
+     "n_cand": 2,
+     "conf_ref": 0.8394171595573425,
+     "conf_cand": 0.8418884873390198,
+     "best_iou": 0.9823590296217007
+    }
+   }
+  },
+  "s446_n40.png": {
+   "pixel_equal": false,
+   "numeric": {
+    "psnr": 27.80301418181313,
+    "ssim": 0.9542686349916217
+   },
+   "composition": {
+    "thumb_ssim": 0.9940744014431953,
+    "layout_dist": 0.5416666865348816,
+    "edge_iou": 0.8313016122689737
+   },
+   "quality_nr": {
+    "sharp": 0.9806756035941957,
+    "hf_energy": 0.9784203756904688,
+    "colorful": 0.9982900804677061,
+    "clipped_ref": 0.2268602008279036,
+    "clipped_cand": 0.2268674904518282
+   },
+   "refinement": {
+    "face": {
+     "n_ref": 1,
+     "n_cand": 1,
+     "conf_ref": 0.8864029049873352,
+     "conf_cand": 0.8889922499656677,
+     "best_iou": 0.9988182649717665
+    },
+    "eye": {
+     "n_ref": 2,
+     "n_cand": 2,
+     "conf_ref": 0.8735471963882446,
+     "conf_cand": 0.8667821288108826,
+     "best_iou": 0.991955891503531
+    }
+   }
+  },
+  "s447_n40.png": {
+   "pixel_equal": false,
+   "numeric": {
+    "psnr": 29.782909053043646,
+    "ssim": 0.9611060586792155
+   },
+   "composition": {
+    "thumb_ssim": 0.9957797221105905,
+    "layout_dist": 0.75,
+    "edge_iou": 0.8354430379746836
+   },
+   "quality_nr": {
+    "sharp": 0.9704930571207908,
+    "hf_energy": 0.964179099239886,
+    "colorful": 1.0077580828084434,
+    "clipped_ref": 0.1471338310705023,
+    "clipped_cand": 0.15431899097766955
+   },
+   "refinement": {
+    "face": {
+     "n_ref": 1,
+     "n_cand": 1,
+     "conf_ref": 0.8854873776435852,
+     "conf_cand": 0.8871878981590271,
+     "best_iou": 0.9930386857519287
+    },
+    "eye": {
+     "n_ref": 2,
+     "n_cand": 2,
+     "conf_ref": 0.8221110105514526,
+     "conf_cand": 0.8232318162918091,
+     "best_iou": 0.9516305714058089
+    }
+   }
+  },
+  "s448_n40.png": {
+   "pixel_equal": false,
+   "numeric": {
+    "psnr": 31.113640620872353,
+    "ssim": 0.967698545188936
+   },
+   "composition": {
+    "thumb_ssim": 0.9969286062558842,
+    "layout_dist": 0.5069444179534912,
+    "edge_iou": 0.8600989653621233
+   },
+   "quality_nr": {
+    "sharp": 0.9528458046995001,
+    "hf_energy": 0.9374724619158251,
+    "colorful": 0.9989348581943248,
+    "clipped_ref": 0.2105351498252467,
+    "clipped_cand": 0.20878440455386513
+   },
+   "refinement": {
+    "face": {
+     "n_ref": 0,
+     "n_cand": 0,
+     "conf_ref": 0,
+     "conf_cand": 0,
+     "best_iou": 0.0
+    },
+    "eye": {
+     "n_ref": 1,
+     "n_cand": 1,
+     "conf_ref": 0.719764769077301,
+     "conf_cand": 0.737813413143158,
+     "best_iou": 0.8363464141188853
+    }
+   }
+  }
+ },
+ "diversity_ref": 60.00162124633789,
+ "diversity_cand": 60.19390869140625,
+ "prompt_fidelity": "not measured (no vision-language model installed)"
+}
