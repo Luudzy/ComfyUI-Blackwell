@@ -33,7 +33,14 @@ Obsidian: F:/OBISIDIAN/Ludy/06-Projetos/ComfyUI Blackwell Edition (project notes
 ## Earlier knowledge (do not repeat)
 baseline_v5turbo_2026-12-11.json (Portable 60.2 s, QUALITY 51.5, BALANCED 35.1 median); sensitivity_anima_v1.json (400 layers); sensitivity_v5turbo_mlp.json (56 MLPs + stage C amax); TeaCache runs (K variant ~equal quality, small gain; ALL variant skips KSampler/VAE in the timings = executor cache, invalid; thresholds 0.3/0.5/0.8: 0.3 fine, 0.5+ degrades); GEMM benchmarks (dynamic activation quantization removes most of the NVFP4 gain; static scale recovers ~2.2-2.3x on MLPs; ConvRot/W4A8 lose on MLP shapes).
 
-## Next exact step
+## Recalibration result (this session)
+benchmarks/blackwell/calib_server.py + calib_analyze.py record real activations (3952-token sampler, Detailer crops, LoRAs). Recalibrated 12-layer static NVFP4 (v5_nvfp4_e12r): KSampler 16.7 s (-9%) but PSNR 16.1 / SSIM 0.74 / luma x1.20 vs BASE on seeds 401-403. Noise floor of accepted approximations vs BASE: QUALITY(bf16) 22.7 dB/SSIM 0.86; TeaCache K 38.1 dB/0.989; TeaCache 0.3 23.7 dB/0.93. Calibration is not the cause; W4A4 NVFP4 MLP on V5 Turbo is R. Possible new hypotheses only: NVFP4 weights with fp16 activations plus low-rank correction (SVDQuant-style), or layer2-only in blocks 3-10; low priority (gain <= 9% KSampler).
+Quota statusline works: quota.json showed five_hour 74% / seven_day 46% at 04:42 UTC. Codex launcher test (read-only) succeeded with the unelevated sandbox (the elevated one fails with ACL error 5).
+
+## Next exact step (REVISED)
+Skip the NVFP4 items below. Go to: (a) TeaCache KSampler-only thresholds 0.1/0.15/0.2 (variant_pipeline-style: fresh server per variant, seeds 401-405, compare to out_BASE; K variant already measured: -1.6 s, 38 dB), selective TeaCache in FaceDetailer; (b) post-processing: PNG save ~2 s, 4x-AnimeSharp ~3 s, VAE, SAM/YOLO; (c) Detailer cost (Face ~10 s): profile steps vs crop size; (d) adaptive sampling step sweep as a separate classed experiment. Old plan kept for reference:
+
+## (old) Next exact step
 (1 done) e12 static on seeds 401-403: KSampler 16.7-16.8 s (-9%), but median PSNR 16.3, SSIM 0.77, luma x1.15; on seed 402 no face was produced so the Detailers were skipped. Not promotable as is.
 1. Calibration is the suspect: stage C amax came from 8 samples x ~48 tokens; recalibrate with full-size (832x1216, ~3952 tokens) sampler-step activations across sigma and with the LoRAs applied, check saturation per layer, and retest e12 static. If still divergent, reject static NVFP4 for V5 Turbo and move to cache/post-processing work.
 2. Then sweep layer count (e.g. 20, 28) with static margin 2.0-3.0 choosing layers by sensitivity AND with per-layer saturation check from stage C; keep block 0-1 and 26-27 in fp16.

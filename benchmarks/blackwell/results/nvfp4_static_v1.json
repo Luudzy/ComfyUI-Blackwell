@@ -60,5 +60,24 @@
    "class": "E3/R",
    "verdict": "worse than static at the same layers, no speed gain"
   }
+ },
+ "recalibration": {
+  "method": "calib_server.py recorded all 28 MLPs over seeds 401-404 (6720 calls, 240 forwards, tokens 3952 main, 1950-2805 face crops, 320-416 eye crops) with LoRAs",
+  "finding": "old stage-C amax was within 1.0-1.9x of the real amax for most layers (outliers: blocks.20.layer2 3.3x, blocks.27.layer2 2.2x); recalibrated e12 (margin 1.25) gave KSampler 16.7-16.8 s, PSNR 16.06, SSIM 0.74, luma x1.20 on seeds 401-403 vs old calibration PSNR 16.3, luma x1.15: calibration is NOT the cause",
+  "noise_floor": {
+   "QUALITY_vs_BALANCED": {
+    "psnr": 22.7,
+    "ssim": 0.856
+   },
+   "TeaCache_K": {
+    "psnr": 38.1,
+    "ssim": 0.989
+   },
+   "TeaCache_0_3_KSampler": {
+    "psnr": 23.7,
+    "ssim": 0.933
+   }
+  },
+  "verdict": "W4A4 NVFP4 on V5 Turbo MLPs: R (systematic luma shift, below the accepted-approximation noise floor)"
  }
 }
