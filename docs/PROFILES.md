@@ -14,3 +14,15 @@ Run: `blackwell_profile.bat QUALITY|BALANCED`.
 In **Save Image (Advanced)**, select PNG and set the advanced `compression_level` field to `1`. The encoder default is `-1`.
 
 On four 3328×4864 Anima outputs, the median save time was 0.44 s at level 1 versus 1.97 s at the encoder default. The saved images had identical decoded pixels and metadata. Median file size increased from 6.96 MB to 8.65 MB.
+
+## HYPERSPEED (experimental, opt-in, E3)
+
+Not a launcher flag and not enabled by default; QUALITY and BALANCED are unchanged. Start the server with the BALANCED flags and change the workflow:
+
+- **TeaCache on the main sampler**: Anima Booster `AnimaTeaCache` (threshold 0.20, adaptive mode) between the LoRA stack and the KSampler.
+- **TeaCache on the FaceDetailer only**: a second `AnimaTeaCache` (threshold 0.25) feeding the FaceDetailer model input. Keep the EyeDetailer on the uncached model.
+- **PNG**: `compression_level` 1 in Save Image (Advanced).
+
+Measured on the daily V5 Turbo workflow (RTX 5060, same seeds and parameters, Detailers and the 3328×4864 save unchanged): median total 21.1 s against 24.9 s for BALANCED on five held-out seeds (PSNR 31.8 dB, SSIM 0.988). Caveats: the speed-up partly comes from seeds where the EyeDetailer refinement did not run with the cache; thresholds above 0.25 change details (eye colour) and 0.30 breaks fidelity. Check the Detailers ran before trusting a timing. Results: `benchmarks/blackwell/results/teacache_ksampler_v2.json`, `OVERNIGHT-HYPERSPEED-REPORT.md`.
+
+10 s per image is not reachable without removing work: besides the sampler, the fixed stages (4x upscale 2.9 s, SAM/YOLO/VAE about 2 s, save) cost about 6 s, and the main KSampler needs about 15 s.
