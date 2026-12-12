@@ -32,12 +32,14 @@ def exclusion(ref, row):
     return None
 
 
-def load(folder):
+def load(folder, *, allow_interrupted=False):
     graph = json.loads((folder / "graph.json").read_bytes())
     require(not problems(graph), "conditioning")
     rows = [json.loads(s) for s in (folder / "data.jsonl").read_text().splitlines()]
     log = (folder / "server.log").read_text(errors="replace")
     parts = log.split("got prompt")[1:]
+    if allow_interrupted and len(parts) == len(rows) + 1 and "Prompt executed in" not in parts[-1]:
+        parts.pop()
     require(len(rows) == len(parts) > 1 and len({r["seed"] for r in rows}) == len(rows), "partial or duplicate")
     require("Anima prepared for dynamic VRAM" in log, "DynamicVRAM")
     for i, (row, section) in enumerate(zip(rows, parts)):
@@ -53,7 +55,10 @@ def load(folder):
         path = folder / f"s{seed}_n40.png"
         require(check_image(path, (3328, 4864), graph) == row["sha256"], "PNG hash")
         require(all(row["nodes"].get(k, 0) > 0 for k in NODES), "cached node")
-    monitor = [json.loads(s) for s in (folder / "monitor.jsonl").read_text().splitlines()]
+    raw = (folder / "monitor.jsonl").read_bytes()
+    if allow_interrupted:
+        raw = raw.rstrip(b"\x00")
+    monitor = [json.loads(s) for s in raw.splitlines()]
     system = json.loads((folder / "system.json").read_bytes())["system"]
     stats = {k: system[k] for k in ("comfyui_version", "pytorch_version")}
     stats.update(max_temp_c=max(r[1] for r in monitor), min_free_ram_mib=min(r[2] for r in monitor),

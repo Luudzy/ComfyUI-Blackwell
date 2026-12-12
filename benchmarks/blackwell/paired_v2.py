@@ -131,7 +131,8 @@ async def batch(folder, profile, graph, seeds, portable):
             row = dict(profile=profile, seed=seed, warmup=index == 0, total=total, nodes=times,
                        face=face, eye=eye, sha256=digest, status="success")
             with (folder / "data.jsonl").open("a") as f:
-                print(json.dumps(row), file=f)
+                print(json.dumps(row), file=f, flush=True)
+                os.fsync(f.fileno())
             print(profile, seed, round(total, 2), face["refined"], eye["refined"], flush=True)
     finally:
         if proc.poll() is None:
