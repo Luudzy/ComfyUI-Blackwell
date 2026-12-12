@@ -1,6 +1,6 @@
 # HANDOFF-CODEX — BLACKWELL HYPERSPEED, ROAD TO 10 SECONDS
 
-Updated: 2026-12-12T03:27:39.036Z (Claude Sonnet 5.5). State: CLAUDE_WORKING (see .blackwell-runs/codex_handoff/state.txt; HANDOFF_READY is written only at transfer).
+Updated: 2026-12-12T03:27:39.036Z (Claude Sonnet 5.5). State: HANDOFF_READY (Claude quota reached 85% at 04:55 UTC; transferred to Codex) (see .blackwell-runs/codex_handoff/state.txt; HANDOFF_READY is written only at transfer).
 
 ## Mission
 Experimental opt-in HYPERSPEED profile for the daily Anima V5 Turbo workflow (832x1216, 30 steps, FaceDetailer 768/24, EyeDetailer 512/16, 4x-AnimeSharp, final 3328x4864 PNG saved) on RTX 5060 8 GB, SM120, Windows.
