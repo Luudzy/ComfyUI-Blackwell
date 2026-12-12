@@ -16,7 +16,7 @@ Updated: 2026-12-12T05:33:18Z (Codex). State: HANDOFF_READY. Claude transferred 
 - The Obsidian project note was updated and verified. Rebuilding the vault-wide graph index failed on its write ACL. The note remains available at its project path.
 
 ### Status after the quota reset (Claude)
-Detailer profile, fewer-step sweep, W4A16 reasoning and the HYPERSPEED recipe (docs/PROFILES.md) are done. The only open experiment is first-order residual prediction vs hold-last; all others are closed. 10 s is not reachable without removing work.
+Detailer profile, fewer-step sweep, W4A16 reasoning and the HYPERSPEED recipe (docs/PROFILES.md) are done. All experiments are closed; first-order prediction was measured and rejected (results/predictive_cache_v1.json). 10 s is not reachable without removing work.
 
 ### Next exact step
 

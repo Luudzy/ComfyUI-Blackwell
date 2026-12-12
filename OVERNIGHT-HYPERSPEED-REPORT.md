@@ -81,7 +81,7 @@ results/adaptive_steps_v1.json: KSampler 14.1 s at 24 steps, 11.8 s at 20, 9.5 s
 
 ## W4A16 and residual-prediction cache (closed without new runs, reasoning from measured data)
 - W4A16 (4-bit weights, fp16 activations): the sampler GEMMs are compute-bound (M about 3952; fp16 with fp16 accumulation runs about 41 TFLOPS, GEMM microbenchmarks in results/). Weight-only 4-bit has to dequantize to fp16 and then run the same fp16 GEMM, so it cannot beat the current path; it only saves VRAM, which the 4 GB V5 Turbo does not need. Kitchen's NVFP4 linear also falls back to dequantize for non-2D operands (see the GEMM audit). Class R for speed.
-- First-order residual prediction instead of hold-last: needs a new sampling wrapper and a fresh holdout; the Detailer eye-refinement loss comes from the cache skipping steps, which prediction would only partly fix. Left as a documented hypothesis for whoever has a reason to spend GPU time on it; the ceiling is the 15 s cached KSampler.
+- First-order prediction instead of hold-last: MEASURED afterwards with an own wrapper (benchmarks/blackwell/predictive_cache_node.py, results/predictive_cache_v1.json). Seeds 411-414, same threshold 0.25, same number of model evaluations: hold PSNR 26.0 / SSIM 0.966, linear PSNR 25.3 / SSIM 0.959. Prediction is slightly worse; class R.
 
 ## Pending
 See benchmarks/blackwell/HANDOFF-CODEX.md.

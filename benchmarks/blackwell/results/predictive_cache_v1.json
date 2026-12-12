@@ -1,0 +1,30 @@
+{
+ "meta": {
+  "date": "2026-12-12",
+  "node": "benchmarks/blackwell/predictive_cache_node.py (own implementation; mode hold|linear, threshold 0.25 KSampler only, adaptive factors 0.4/1.8)",
+  "workflow": "daily V5 Turbo BALANCED, seeds 411-414, reference out_v5, KSampler and Detailers executed in every run"
+ },
+ "hold": {
+  "ks_s": [
+   16.6,
+   15.29,
+   15.28,
+   14.08
+  ],
+  "psnr": 26,
+  "ssim": 0.9664,
+  "note": "reproduces the existing cache (PSNR 26.2 / SSIM 0.967 for the Booster node at 0.25)"
+ },
+ "linear": {
+  "ks_s": [
+   15.17,
+   15.24,
+   15.28,
+   14.06
+  ],
+  "psnr": 25.28,
+  "ssim": 0.9588,
+  "note": "same number of model evaluations, first-order extrapolation of the last two computed outputs"
+ },
+ "verdict": "R: first-order prediction does not improve on hold-last (PSNR -0.7 dB, SSIM -0.008) at identical compute, so the hypothesis is rejected."
+}
