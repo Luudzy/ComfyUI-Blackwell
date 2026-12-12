@@ -43,7 +43,7 @@ def load(folder):
     for i, (row, section) in enumerate(zip(rows, parts)):
         seed = row["seed"]
         require(row["profile"] == folder.name and row["status"] == "success" and row["warmup"] == (i == 0), "status")
-        require(stages(section) == (row["face"], row["eye"]) and "30/30" in section, "stage evidence")
+        require(stages(section) == [row["face"], row["eye"]] and "30/30" in section, "stage evidence")
         server = re.findall(r"Prompt executed in ([\d.]+) seconds", section)
         require(len(server) == 1, "completion count")
         row["server_s"] = float(server[0])
@@ -75,6 +75,14 @@ def report(path, profiles):
                 require(graph[target]["inputs"]["model"] == [nid, 0], "cache connection")
                 graph[target]["inputs"]["model"] = patch["inputs"]["model"]
             require(graph["40"]["inputs"].pop("format.compression_level") == 1, "PNG")
+        if profile.startswith("GUARD_"):
+            targets = {"GUARD_K": ["2"], "GUARD_FACE": ["24"], "GUARD_EYE": ["44"], "GUARD_KF": ["2", "24"]}
+            for target in targets[profile]:
+                key = f"guard-{target}"
+                require(graph[target]["inputs"]["model"] == [key, 0], "guarded connection")
+                cache = graph.pop(key)
+                require(cache["class_type"] == "BlackwellGuardedCache", "guarded class")
+                graph[target]["inputs"]["model"] = cache["inputs"]["model"]
         require(graph == reference, "unexpected workflow difference")
         groups = defaultdict(list)
         for ref, row in zip(refs[1:], rows[1:]):

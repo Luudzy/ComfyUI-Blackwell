@@ -29,3 +29,9 @@
 
 - Verified all 64 historical submissions including warmups in run2/run4 and 192 PNG artifacts. Preserved the incomplete run5 and both sensitivity datasets.
 - Traced the UI graph through reroutes, paired outputs and conditioning branches. Eleven regression tests passed. Converted a read-only UI source and rechecked its hash. The current eye denoise differs from the historical reference (0.31 vs 0.45). Keep the benchmark at 0.45 for all profiles.
+
+### Windows ownership and V2 pilot
+
+- Verified a redirected Python parent had exited during a live GPU job. Bound the lock to its actual runner. A concurrent acquisition was refused. The project Stop hook returned continue=false. No active Claude benchmark was detected. The separate CLI Goal billing state remains unverified.
+- The V2 pilot uses isolated 127.0.0.1 servers and scratch user, input, temp and output folders. A 21.41 s client sampling gap affected the first BALANCED measurement. Preserve the row and exclude its paired timings.
+- Added sampler-scoped, drift-limited reuse for independent K, Face and Eye experiments. No model-owned tensors. Nine cache tests and 58 combined tests passed. The paired report now compares the correct list of stages.

@@ -24,6 +24,7 @@ OWNER = Path(__file__).resolve().parent / "handoff" / "owner.py"
 URL = "http://127.0.0.1:8190"
 PROMPT = ("masterpiece, best quality, anime illustration, portrait of an adult woman in a navy winter coat, "
           "green eyes, short brown hair, looking at the viewer, soft daylight, snowy park background")
+GUARDED = {"GUARD_K": ("2",), "GUARD_FACE": ("24",), "GUARD_EYE": ("44",), "GUARD_KF": ("2", "24")}
 PROFILES = ("BALANCED", "HYPERSPEED", "QUALITY", "PORTABLE")
 
 
@@ -55,6 +56,12 @@ def workflow(source, profile, loras=None):
                 "start_percent": 0, "end_percent": 1, "cache_device": "cuda"}}
             inputs["model"] = [new, 0]
         graph["40"]["inputs"]["format.compression_level"] = 1
+    for nid in GUARDED.get(profile, ()):
+        key = f"guard-{nid}"
+        inputs = graph[nid]["inputs"]
+        graph[key] = {"class_type": "BlackwellGuardedCache", "inputs": {
+            "model": inputs["model"], "limit": 0.20, "budget": 1.20, "telemetry": True}}
+        inputs["model"] = [key, 0]
     return graph
 
 
@@ -82,9 +89,13 @@ async def batch(folder, profile, graph, seeds, portable):
            "--offline", "--disable-auto-launch", "--base-directory", str(folder), "--user-directory", str(folder / "user"),
            "--models-directory", str(portable / "ComfyUI" / "models"), "--extra-model-paths-config", str(extra),
            "--disable-all-custom-nodes", "--whitelist-custom-nodes", "ANIMA_BOOSTER", "comfyui-impact-pack", "comfyui-impact-subpack"]
+    if profile in GUARDED:
+        with extra.open("a", encoding="utf-8") as paths:
+            paths.write(f"guarded:\n  custom_nodes: {(Path(__file__).parent / 'experimental_nodes').resolve().as_posix()}\n")
+        cmd.append("blackwell_v2")
     if profile == "PORTABLE":
         cmd.append("--windows-standalone-build")
-    if profile in ("BALANCED", "HYPERSPEED"):
+    if profile in ("BALANCED", "HYPERSPEED") or profile in GUARDED:
         cmd.extend(["--fast", "fp16_accumulation", "--use-ck-attention"])
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 8190))
@@ -174,5 +185,5 @@ if __name__ == "__main__":
     parser.add_argument("--loras", nargs=2, help="LoRA file names at nodes 22 and 55, respectively")
     parser.add_argument("--portable", type=Path, default=Path("F:/ComfyUI_windows_portable"))
     parser.add_argument("--seeds", type=int, nargs="+", required=True, help="first seed is excluded as warmup")
-    parser.add_argument("--profiles", nargs="+", choices=PROFILES, default=PROFILES)
+    parser.add_argument("--profiles", nargs="+", choices=(*PROFILES, *GUARDED), default=PROFILES)
     asyncio.run(main(parser.parse_args()))
