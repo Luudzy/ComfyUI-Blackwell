@@ -5,6 +5,7 @@ are replaced by neutral ones and LoRA file names by --lora entries, so nothing p
 Runs on CPU only (the GPU is hidden) and can be used while the GPU is busy.
 
 Usage: python make_daily_workflow.py <ui.json> <out_api.json> [--lora name:strength_model[:strength_clip] ...] [--unet file] [--seed N]
+Prompt text is assigned by following the positive/negative links (workflow_audit.py), not by node ids.
 --lora entries are assigned to the LoraLoader nodes in ascending node-id order, which is not always the chain order.
 """
 import argparse
@@ -13,11 +14,13 @@ import json
 import os
 import sys
 import types
+from pathlib import Path
 
 os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comfy_flags import init_flags  # noqa: E402
+from workflow_audit import NEGATIVE, assign_prompts, ui_sources  # noqa: E402
 
 init_flags("--cpu")
 import nodes  # noqa: E402
@@ -26,11 +29,11 @@ from aiohttp import web  # noqa: E402
 
 # custom nodes register HTTP routes at import; a stub is enough because no server runs here
 server.PromptServer.instance = types.SimpleNamespace(routes=web.RouteTableDef(), send_sync=lambda *a, **k: None, add_on_prompt_handler=lambda *a, **k: None,
-                                                     app=web.Application(), supports=[], client_id=None)
-PASSTHROUGH = ("PreviewImage",)  # dropped from the API graph; consumers are rewired to the node feeding them
+                                                     app=web.Application(), node_replace_manager=server.NodeReplaceManager(), supports=[], client_id=None)
+PASSTHROUGH = ("PreviewImage", "Reroute")  # dropped from the API graph; consumers are rewired to the node feeding them
 WIDGET_TYPES = ("INT", "FLOAT", "STRING", "BOOLEAN", "COMBO")
 NEUTRAL = {"positive": "masterpiece, best quality, anime illustration, one girl, looking at the viewer, soft light, detailed background",
-           "negative": "worst quality, low quality, blurry, jpeg artifacts"}
+           "negative": NEGATIVE}
 
 
 def widget_names(cls):
@@ -56,19 +59,10 @@ def main():
     a = ap.parse_args()
     asyncio.run(nodes.init_extra_nodes(init_custom_nodes=True))
     ui = json.load(open(a.ui, encoding="utf-8"))
-    links = {l[0]: l for l in ui["links"]}
+    source = ui_sources(ui)
     loras = [x.split(":") for x in a.lora]
-    api, lora_i, text_i = {}, 0, 0
-    nodes_by_id = {n["id"]: n for n in ui["nodes"]}
-
-    def source(link_id):
-        l = links[link_id]
-        n = nodes_by_id[l[1]]
-        while n["type"] in PASSTHROUGH and n.get("inputs") and n["inputs"][0].get("link") is not None:
-            l = links[n["inputs"][0]["link"]]
-            n = nodes_by_id[l[1]]
-        return [str(l[1]), l[2]]
-    for n in sorted(ui["nodes"], key=lambda n: n["id"]):
+    api, lora_i = {}, 0
+    for n in sorted(ui["nodes"], key=lambda n: (isinstance(n["id"], str), n["id"])):
         t = n["type"]
         if n.get("mode", 0) in (2, 4) or t in (*PASSTHROUGH, "PrimitiveString", "Note", "MarkdownNote"):
             continue
@@ -82,6 +76,9 @@ def main():
         for name in widget_names(cls):
             if name in linked:
                 continue
+            if t == "CLIPTextEncode" and name == "text":
+                inputs[name] = ""
+                continue
             inputs[name] = wv[k]
             k += 1
             if name in ("seed", "noise_seed") and k < len(wv) and wv[k] in ("randomize", "fixed", "increment", "decrement"):
@@ -94,20 +91,21 @@ def main():
             name, sm, sc = (loras[lora_i] + ["1", "1"])[:3] if lora_i < len(loras) else (None, 0, 0)
             lora_i += 1
             inputs.update(lora_name=name, strength_model=float(sm), strength_clip=float(sc))
-        if t == "CLIPTextEncode":
-            inputs["text"] = a.prompt if text_i == 0 else NEUTRAL["negative"]
-            text_i += 1
         if a.unet and t in ("AnimaBoosterLoader", "UNETLoader"):
             inputs["unet_name" if "unet_name" in inputs else next(k2 for k2 in inputs if "name" in k2)] = a.unet
         for sk in ("seed", "noise_seed"):
             if sk in inputs:
                 inputs[sk] = a.seed
         api[str(n["id"])] = {"class_type": t, "inputs": inputs}
+    assign_prompts(api, a.prompt, NEUTRAL["negative"])  # by graph links, not by node id order
     for nid, node in list(api.items()):
-        node["inputs"] = {k: v for k, v in node["inputs"].items() if not (isinstance(v, list) and len(v) == 2 and v[0] not in api)}
+        for key, value in node["inputs"].items():
+            if isinstance(value, list) and len(value) == 2 and value[0] not in api:
+                raise ValueError(f"unresolved UI link at {nid}.{key}")
         if node["class_type"] == "LoraLoader" and node["inputs"].get("lora_name") is None:
             raise SystemExit("pass one --lora per LoraLoader in the workflow (use strength 0 to disable)")
-    json.dump(api, open(a.out, "w"), indent=1)
+    with Path(a.out).open("x", encoding="utf-8") as out:
+        json.dump(api, out, indent=1)
     print(len(api), "nodes written")
 
 
