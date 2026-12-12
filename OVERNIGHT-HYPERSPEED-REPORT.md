@@ -73,5 +73,8 @@ For 4x-AnimeSharp RRDBNet, one FP16 autocast context across all tiles reproduced
 
 The next cache experiment is to measure first-order residual prediction against the existing hold-last approximation on the 421 and 415 eye cases. Preserve the final denoising steps and validate detection before opening a new five-seed holdout.
 
+## Detailer profile (Claude, after the quota reset)
+results/detailer_profile_v1.json: on seed 421 the Detailers spend 94% of their time in sampling (8.4 of 8.9 s); SAM about 1.0 s; YOLO, VAE and paste about 1.4 s. Fixed stages besides the main KSampler: 4x upscale 2.9 s, PNG save 0.4-3 s, SAM/YOLO/VAE about 2 s, so the floor outside the sampler is about 6 s. 10 s total is not reachable without removing work.
+
 ## Pending
 See benchmarks/blackwell/HANDOFF-CODEX.md.
