@@ -24,6 +24,7 @@ Caveat: euler_ancestral amplifies any perturbation, so PSNR is low even for visu
 | TeaCache K 0.25 | 14.7-15.3 s | 7.7-9.7 s | 28.3-35.4 s | 32.6 / 0.979 | E2/E3 |
 | K 0.25 + Face 0.20 | 14.6-15.3 s | 3.1-3.8 s | **23.6-29.5 s** | 33.0 / 0.979 | E3, best so far |
 | K 0.30 | - | - | - | 23.7 / 0.933 | cliff |
+**Unseen seeds 411-414 (K 0.25 + Face 0.20 vs BALANCED):** totals 26.5/30.5/32.2/19.6 s against 42.9/39.9/41.0/22.9 s (median 28.5 vs 40.5 s, -30%), KSampler 15.2 vs 17.6 s, PSNR median 26.2, SSIM 0.967, luma/contrast/saturation ratios 1.00. Seed 412 reviewed visually: same composition, palette, eyes. Class E2 candidate; the same Detailers ran in both.
 Seed 401 eye colour changed (yellow to green) with K 0.25; EyeDetailer ran. Quality gate on unseen seeds still pending.
 
 ## Pending
