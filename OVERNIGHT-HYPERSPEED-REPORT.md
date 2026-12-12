@@ -79,5 +79,9 @@ results/detailer_profile_v1.json: on seed 421 the Detailers spend 94% of their t
 ## Adaptive sampling (separate class, changes the output)
 results/adaptive_steps_v1.json: KSampler 14.1 s at 24 steps, 11.8 s at 20, 9.5 s at 16 (BALANCED 30 steps: about 17.6 s). Every seed becomes a different image (PSNR about 11, SSIM 0.6) with comparable single-image quality; Detailer outcomes change too. It cannot be called equivalent; it is a user parameter choice, not part of HYPERSPEED.
 
+## W4A16 and residual-prediction cache (closed without new runs, reasoning from measured data)
+- W4A16 (4-bit weights, fp16 activations): the sampler GEMMs are compute-bound (M about 3952; fp16 with fp16 accumulation runs about 41 TFLOPS, GEMM microbenchmarks in results/). Weight-only 4-bit has to dequantize to fp16 and then run the same fp16 GEMM, so it cannot beat the current path; it only saves VRAM, which the 4 GB V5 Turbo does not need. Kitchen's NVFP4 linear also falls back to dequantize for non-2D operands (see the GEMM audit). Class R for speed.
+- First-order residual prediction instead of hold-last: needs a new sampling wrapper and a fresh holdout; the Detailer eye-refinement loss comes from the cache skipping steps, which prediction would only partly fix. Left as a documented hypothesis for whoever has a reason to spend GPU time on it; the ceiling is the 15 s cached KSampler.
+
 ## Pending
 See benchmarks/blackwell/HANDOFF-CODEX.md.

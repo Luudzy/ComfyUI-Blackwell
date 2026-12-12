@@ -15,6 +15,9 @@ Updated: 2026-12-12T05:33:18Z (Codex). State: HANDOFF_READY. Claude transferred 
 
 - The Obsidian project note was updated and verified. Rebuilding the vault-wide graph index failed on its write ACL. The note remains available at its project path.
 
+### Status after the quota reset (Claude)
+Detailer profile, fewer-step sweep, W4A16 reasoning and the HYPERSPEED recipe (docs/PROFILES.md) are done. The only open experiment is first-order residual prediction vs hold-last; all others are closed. 10 s is not reachable without removing work.
+
 ### Next exact step
 
 1. Prototype a read-only residual trace in an isolated benchmark using the Anima model patcher and full V5 Turbo workflow. Compare first-order prediction against hold-last at the same candidate skip points on 421 and 415. Scope the history to each sampling call. Promote to another rendered holdout only if the trace improves prediction error and the renderer preserves the eye refinement on both probe seeds.
