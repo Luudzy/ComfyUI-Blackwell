@@ -1,0 +1,579 @@
+{
+ "meta": {
+  "checkpoint": "One obsession_animaV5turbo (28 blocks, fp16)",
+  "workflow": "832x1216, 30 steps, cfg 4.5, euler_ancestral/normal; FaceDetailer 768/24; EyeDetailer 512/16; 4x-AnimeSharp; PNG save; 2 style LoRAs; Anima Booster (sage disabled, no compile)",
+  "prompt": "synthetic portrait prompt",
+  "seeds": "399 warmup, 401-408",
+  "method": "alternating server restarts BALANCED,PORTABLE,QUALITY,BALANCED,PORTABLE,QUALITY; same session; per-node host time via websocket",
+  "flags": {
+   "BALANCED": "--fast fp16_accumulation --use-ck-attention",
+   "QUALITY": "(none)",
+   "PORTABLE": "--windows-standalone-build, torch from portable"
+  }
+ },
+ "summary": {
+  "BALANCED": {
+   "n": 16,
+   "total_med": 35.1,
+   "total_iqr": [
+    33.4,
+    38.4
+   ],
+   "ks": 18.71,
+   "face": 10.1,
+   "eye_when_ran": 6.99,
+   "eye_ran": 2,
+   "up": 3.03,
+   "save": 2.04,
+   "vae": 0.35
+  },
+  "QUALITY": {
+   "n": 16,
+   "total_med": 51.5,
+   "total_iqr": [
+    46.9,
+    55.4
+   ],
+   "ks": 30.04,
+   "face": 14.95,
+   "eye_when_ran": 6.27,
+   "eye_ran": 2,
+   "up": 3.03,
+   "save": 1.88,
+   "vae": 0.34
+  },
+  "PORTABLE": {
+   "n": 16,
+   "total_med": 60.2,
+   "total_iqr": [
+    54.8,
+    63.4
+   ],
+   "ks": 32.95,
+   "face": 16.13,
+   "eye_when_ran": 6.08,
+   "eye_ran": 2,
+   "up": 6.39,
+   "save": 2,
+   "vae": 0.35
+  }
+ },
+ "runs": {
+  "BALANCED": [
+   {
+    "round": 1,
+    "runs": [
+     {
+      "seed": 401,
+      "total": 41.63,
+      "ks": 18.53,
+      "face": 10.36,
+      "eye": 6.76,
+      "up": 3.07,
+      "save": 2.19,
+      "vae": 0.39
+     },
+     {
+      "seed": 402,
+      "total": 32.69,
+      "ks": 18.98,
+      "face": 8.44,
+      "eye": 0.26,
+      "up": 2.89,
+      "save": 1.76,
+      "vae": 0.35
+     },
+     {
+      "seed": 403,
+      "total": 33.4,
+      "ks": 18.26,
+      "face": 9.78,
+      "eye": 0.26,
+      "up": 2.89,
+      "save": 1.88,
+      "vae": 0.33
+     },
+     {
+      "seed": 404,
+      "total": 36.5,
+      "ks": 18.84,
+      "face": 12.1,
+      "eye": 0.26,
+      "up": 2.89,
+      "save": 2.04,
+      "vae": 0.35
+     },
+     {
+      "seed": 405,
+      "total": 34.95,
+      "ks": 18.85,
+      "face": 10.02,
+      "eye": 0.27,
+      "up": 3.16,
+      "save": 2.29,
+      "vae": 0.35
+     },
+     {
+      "seed": 406,
+      "total": 38.72,
+      "ks": 19.01,
+      "face": 13.31,
+      "eye": 0.26,
+      "up": 3.16,
+      "save": 2.61,
+      "vae": 0.37
+     },
+     {
+      "seed": 407,
+      "total": 37.77,
+      "ks": 18.55,
+      "face": 12.84,
+      "eye": 0.26,
+      "up": 3.08,
+      "save": 2.66,
+      "vae": 0.36
+     },
+     {
+      "seed": 408,
+      "total": 24.81,
+      "ks": 19.1,
+      "face": 0.27,
+      "eye": 0.26,
+      "up": 3.08,
+      "save": 1.7,
+      "vae": 0.38
+     }
+    ]
+   },
+   {
+    "round": 2,
+    "runs": [
+     {
+      "seed": 401,
+      "total": 41.38,
+      "ks": 18.58,
+      "face": 10.13,
+      "eye": 7.22,
+      "up": 3.01,
+      "save": 2.08,
+      "vae": 0.34
+     },
+     {
+      "seed": 402,
+      "total": 32.76,
+      "ks": 18.65,
+      "face": 8.45,
+      "eye": 0.26,
+      "up": 3.02,
+      "save": 2.03,
+      "vae": 0.34
+     },
+     {
+      "seed": 403,
+      "total": 33.92,
+      "ks": 18.6,
+      "face": 9.93,
+      "eye": 0.25,
+      "up": 2.97,
+      "save": 1.82,
+      "vae": 0.35
+     },
+     {
+      "seed": 404,
+      "total": 35.17,
+      "ks": 18.2,
+      "face": 11.49,
+      "eye": 0.25,
+      "up": 2.96,
+      "save": 1.92,
+      "vae": 0.34
+     },
+     {
+      "seed": 405,
+      "total": 34.01,
+      "ks": 18.27,
+      "face": 10.07,
+      "eye": 0.26,
+      "up": 3.05,
+      "save": 1.99,
+      "vae": 0.36
+     },
+     {
+      "seed": 406,
+      "total": 37.82,
+      "ks": 18.97,
+      "face": 12.77,
+      "eye": 0.26,
+      "up": 3.02,
+      "save": 2.45,
+      "vae": 0.34
+     },
+     {
+      "seed": 407,
+      "total": 38.43,
+      "ks": 18.82,
+      "face": 12.46,
+      "eye": 0.26,
+      "up": 3.9,
+      "save": 2.63,
+      "vae": 0.35
+     },
+     {
+      "seed": 408,
+      "total": 24.31,
+      "ks": 18.78,
+      "face": 0.26,
+      "eye": 0.25,
+      "up": 3.04,
+      "save": 1.63,
+      "vae": 0.34
+     }
+    ]
+   }
+  ],
+  "QUALITY": [
+   {
+    "round": 1,
+    "runs": [
+     {
+      "seed": 401,
+      "total": 57.88,
+      "ks": 30.81,
+      "face": 14.96,
+      "eye": 6.42,
+      "up": 3.07,
+      "save": 2.25,
+      "vae": 0.36
+     },
+     {
+      "seed": 402,
+      "total": 46.51,
+      "ks": 30.35,
+      "face": 10.7,
+      "eye": 0.25,
+      "up": 2.99,
+      "save": 1.87,
+      "vae": 0.34
+     },
+     {
+      "seed": 403,
+      "total": 35.39,
+      "ks": 29.76,
+      "face": 0.26,
+      "eye": 0.25,
+      "up": 2.98,
+      "save": 1.81,
+      "vae": 0.34
+     },
+     {
+      "seed": 404,
+      "total": 52.69,
+      "ks": 29.73,
+      "face": 17.47,
+      "eye": 0.26,
+      "up": 2.97,
+      "save": 1.91,
+      "vae": 0.35
+     },
+     {
+      "seed": 405,
+      "total": 50.7,
+      "ks": 29.86,
+      "face": 15.18,
+      "eye": 0.25,
+      "up": 3.37,
+      "save": 1.69,
+      "vae": 0.34
+     },
+     {
+      "seed": 406,
+      "total": 60.67,
+      "ks": 30.67,
+      "face": 24.03,
+      "eye": 0.26,
+      "up": 3.03,
+      "save": 2.32,
+      "vae": 0.35
+     },
+     {
+      "seed": 407,
+      "total": 55.26,
+      "ks": 30.38,
+      "face": 18.6,
+      "eye": 0.25,
+      "up": 3.03,
+      "save": 2.63,
+      "vae": 0.35
+     },
+     {
+      "seed": 408,
+      "total": 47.66,
+      "ks": 30.32,
+      "face": 11.39,
+      "eye": 0.27,
+      "up": 3.54,
+      "save": 1.78,
+      "vae": 0.34
+     }
+    ]
+   },
+   {
+    "round": 2,
+    "runs": [
+     {
+      "seed": 401,
+      "total": 55.37,
+      "ks": 29.62,
+      "face": 14.17,
+      "eye": 6.11,
+      "up": 2.94,
+      "save": 2.19,
+      "vae": 0.34
+     },
+     {
+      "seed": 402,
+      "total": 45.79,
+      "ks": 29.57,
+      "face": 10.77,
+      "eye": 0.25,
+      "up": 2.96,
+      "save": 1.89,
+      "vae": 0.34
+     },
+     {
+      "seed": 403,
+      "total": 35.51,
+      "ks": 29.62,
+      "face": 0.25,
+      "eye": 0.25,
+      "up": 3.2,
+      "save": 1.84,
+      "vae": 0.34
+     },
+     {
+      "seed": 404,
+      "total": 52.3,
+      "ks": 29.79,
+      "face": 17.34,
+      "eye": 0.24,
+      "up": 2.96,
+      "save": 1.64,
+      "vae": 0.33
+     },
+     {
+      "seed": 405,
+      "total": 50.06,
+      "ks": 29.72,
+      "face": 14.93,
+      "eye": 0.27,
+      "up": 3.05,
+      "save": 1.75,
+      "vae": 0.33
+     },
+     {
+      "seed": 406,
+      "total": 59.98,
+      "ks": 30.26,
+      "face": 23.74,
+      "eye": 0.24,
+      "up": 3.03,
+      "save": 2.37,
+      "vae": 0.34
+     },
+     {
+      "seed": 407,
+      "total": 54.89,
+      "ks": 30.25,
+      "face": 18.38,
+      "eye": 0.26,
+      "up": 3.03,
+      "save": 2.63,
+      "vae": 0.34
+     },
+     {
+      "seed": 408,
+      "total": 46.85,
+      "ks": 30.22,
+      "face": 11.24,
+      "eye": 0.25,
+      "up": 3,
+      "save": 1.79,
+      "vae": 0.34
+     }
+    ]
+   }
+  ],
+  "PORTABLE": [
+   {
+    "round": 1,
+    "runs": [
+     {
+      "seed": 401,
+      "total": 63.86,
+      "ks": 33.01,
+      "face": 16.06,
+      "eye": 5.93,
+      "up": 6.36,
+      "save": 2.08,
+      "vae": 0.39
+     },
+     {
+      "seed": 402,
+      "total": 54.83,
+      "ks": 33.51,
+      "face": 12.32,
+      "eye": 0.27,
+      "up": 6.3,
+      "save": 2.06,
+      "vae": 0.35
+     },
+     {
+      "seed": 403,
+      "total": 41.67,
+      "ks": 32.56,
+      "face": 0.26,
+      "eye": 0.25,
+      "up": 6.39,
+      "save": 1.83,
+      "vae": 0.36
+     },
+     {
+      "seed": 404,
+      "total": 61.96,
+      "ks": 33.22,
+      "face": 19.63,
+      "eye": 0.24,
+      "up": 6.46,
+      "save": 2.02,
+      "vae": 0.36
+     },
+     {
+      "seed": 405,
+      "total": 59.43,
+      "ks": 33.74,
+      "face": 16.87,
+      "eye": 0.28,
+      "up": 6.43,
+      "save": 1.7,
+      "vae": 0.38
+     },
+     {
+      "seed": 406,
+      "total": 69.37,
+      "ks": 34.2,
+      "face": 25.43,
+      "eye": 0.27,
+      "up": 6.56,
+      "save": 2.48,
+      "vae": 0.39
+     },
+     {
+      "seed": 407,
+      "total": 63.39,
+      "ks": 32.52,
+      "face": 19.82,
+      "eye": 0.27,
+      "up": 7.75,
+      "save": 2.61,
+      "vae": 0.37
+     },
+     {
+      "seed": 408,
+      "total": 54.81,
+      "ks": 32.76,
+      "face": 12.56,
+      "eye": 0.26,
+      "up": 6.94,
+      "save": 1.9,
+      "vae": 0.37
+     }
+    ]
+   },
+   {
+    "round": 2,
+    "runs": [
+     {
+      "seed": 401,
+      "total": 63.08,
+      "ks": 32.32,
+      "face": 15.65,
+      "eye": 6.23,
+      "up": 6.4,
+      "save": 2.11,
+      "vae": 0.34
+     },
+     {
+      "seed": 402,
+      "total": 54.24,
+      "ks": 33.38,
+      "face": 11.93,
+      "eye": 0.25,
+      "up": 6.34,
+      "save": 1.95,
+      "vae": 0.36
+     },
+     {
+      "seed": 403,
+      "total": 42.26,
+      "ks": 33.17,
+      "face": 0.25,
+      "eye": 0.25,
+      "up": 6.36,
+      "save": 1.85,
+      "vae": 0.35
+     },
+     {
+      "seed": 404,
+      "total": 61.58,
+      "ks": 33.28,
+      "face": 19.35,
+      "eye": 0.25,
+      "up": 6.34,
+      "save": 1.97,
+      "vae": 0.35
+     },
+     {
+      "seed": 405,
+      "total": 57.58,
+      "ks": 32.89,
+      "face": 16.19,
+      "eye": 0.25,
+      "up": 6.15,
+      "save": 1.74,
+      "vae": 0.34
+     },
+     {
+      "seed": 406,
+      "total": 65.49,
+      "ks": 32.15,
+      "face": 23.96,
+      "eye": 0.26,
+      "up": 6.4,
+      "save": 2.36,
+      "vae": 0.34
+     },
+     {
+      "seed": 407,
+      "total": 61.06,
+      "ks": 32.13,
+      "face": 19.46,
+      "eye": 0.24,
+      "up": 6.24,
+      "save": 2.63,
+      "vae": 0.34
+     },
+     {
+      "seed": 408,
+      "total": 54.02,
+      "ks": 32.21,
+      "face": 12.35,
+      "eye": 0.25,
+      "up": 6.96,
+      "save": 1.9,
+      "vae": 0.33
+     }
+    ]
+   }
+  ]
+ }
+}
