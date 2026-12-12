@@ -1,8 +1,8 @@
 # Overnight HYPERSPEED report (incremental)
 
-Agent: Claude Sonnet 5.5 until handoff. Transfer state: mechanism prepared (launch_codex.ps1, quota statusline), not triggered.
+Claude Sonnet 5.5 started these experiments. Codex resumed the branch after the transfer.
 
-## Best measured so far (single seed, not promoted)
+## Initial single-seed NVFP4 result
 v5_nvfp4_e12_static: total 37.5 s vs 41.6 s BALANCED on seed 401 (KSampler 16.8 vs 18.5 s), E3. Daily baseline medians: Portable 60.2 s, QUALITY 51.5 s, BALANCED 35.1 s.
 
 ## Experiments
@@ -26,6 +26,52 @@ Caveat: euler_ancestral amplifies any perturbation, so PSNR is low even for visu
 | K 0.30 | - | - | - | 23.7 / 0.933 | cliff |
 **Unseen seeds 411-414 (K 0.25 + Face 0.20 vs BALANCED):** totals 26.5/30.5/32.2/19.6 s against 42.9/39.9/41.0/22.9 s (median 28.5 vs 40.5 s, -30%), KSampler 15.2 vs 17.6 s, PSNR median 26.2, SSIM 0.967, luma/contrast/saturation ratios 1.00. Seed 412 reviewed visually: same composition, palette, eyes. Class E2 candidate; the same Detailers ran in both.
 Seed 401 eye colour changed (yellow to green) with K 0.25; EyeDetailer ran. Quality gate on unseen seeds still pending.
+
+## Codex continuation on 2026-12-12
+
+RTX 5060 8 GB, driver 621.35, PyTorch 2.12.1+cu130, Comfy Kitchen 0.2.43. The real Anima V5 Turbo workflow used 832×1216 at 30 steps, FaceDetailer 768/24, EyeDetailer 512/16, 4x-AnimeSharp and a saved 3328×4864 PNG. KSampler executed for every measured render. Local `main` and `blackwell-v0.1.2` both point to `26f92c374`.
+
+| Screen on seeds 411–415 | Total median (s) | IQR (s) | PSNR (dB) | SSIM |
+|---|---:|---:|---:|---:|
+| BALANCED | 39.90 | 1.89 | — | — |
+| TeaCache K 0.25 / Face 0.20 | 30.49 | 5.71 | 26.23 | 0.9680 |
+| TeaCache K 0.20 / Face 0.15 | 32.29 | 6.31 | 30.86 | 0.9826 |
+| TeaCache K 0.20 / Face 0.25 | 30.35 | 4.08 | 30.23 | 0.9814 |
+
+The screen reused the saved 411–414 references and added a matched 415 pair. Both K 0.20 variants preserved seed 413's amber eyes. K 0.25 changed them to green. The screening references came from two sessions on the same card.
+
+### Five held-out pairs, seeds 421–425
+
+One server alternated BALANCED and K 0.20 / Face 0.25 / PNG 1 after warmup on seed 420. Output resolution and the workflow stages were fixed. IQR uses linear quartiles.
+
+| Profile | Total median (s) | IQR (s) | KSampler median (s) | Save median (s) |
+|---|---:|---:|---:|---:|
+| BALANCED | 24.85 | 10.38 | 17.68 | 2.38 |
+| K 0.20 / Face 0.25 / PNG 1 | 21.11 | 2.82 | 16.56 | 0.79 |
+
+Median paired difference was 3.80 s. PSNR was 31.83 dB and SSIM was 0.9878. Face refinement ran on 421 and 424. On 421 the EyeDetailer took 3.65 s in BALANCED and 0.26 s in the candidate, with detector-only execution in the candidate. The speed includes that missed refinement. The candidate remains E3.
+
+### PNG compression
+
+Save Image (Advanced) now accepts a PNG compression level. Level 1 gave the same decoded pixels and PNG metadata as the encoder default across four saved 3328×4864 API pairs. Node median was 0.44 s versus 1.97 s and median file size was 8.65 MB versus 6.96 MB. Existing workflows use the encoder default. The focused PNG and EXR suite passed 13 tests.
+
+### Quantization and predictive cache
+
+Header-only checks verified the source and all four local NVFP4 derivatives. The latest, `v5_nvfp4_e12r.safetensors`, has 12 quantized linears and 12 input scales. The established static W4A4 quality rejection stands. A fresh W4A16 kernel or layer selection hypothesis is required before another conversion or renderer run.
+
+TaylorSeer estimates future residual features from temporal differences. The reference implementation is GPL-3.0 and Cache-DiT is Apache-2.0. Cache-DiT's official ComfyUI nodes own their sampler and return IMAGE/VIDEO. An Anima experiment can keep the existing model and Detailer graph by trying first-order residual prediction behind a native ModelPatcher sampling wrapper, with history local to each sampling call. [TaylorSeer paper](https://arxiv.org/abs/2503.06923), [TaylorSeer license](https://github.com/Shenyi-Z/TaylorSeer/blob/main/LICENSE), [Cache-DiT license](https://github.com/vipshop/cache-dit/blob/main/LICENSE), [Cache-DiT integration](https://cache-dit.readthedocs.io/en/latest/user_guide/COMFYUI/)
+
+The raw timings, metrics and contact sheets are in `.blackwell-runs/codex-validation`.
+
+### Eye-refinement probes and upscaler
+
+On seed 421, reducing Face to 0.15 or using Face 0.20 alone missed eye refinement. Capping both cache windows at 0.85 restored both refinements and reproduced every decoded BALANCED pixel. KSampler and FaceDetailer times also returned to BALANCED. With PNG level 1, this took 32.25 s versus 33.68 s.
+
+An independent five-seed KSampler-only probe (K 0.20, native Face and Eye paths, PNG 1) had a 36.42 s median / 6.30 s IQR against 39.90 s / 1.19 s in the saved references. PSNR was 32.59 dB and SSIM 0.9876. Seeds 421 and 415 lost eye refinement, with visible eye-shape and shading changes. The cache remains E3.
+
+For 4x-AnimeSharp RRDBNet, one FP16 autocast context across all tiles reproduced the FP32 output tensor exactly. Five alternated repetitions per path gave 2.5734 s median versus 2.5658 s with per-tile contexts, both peaking at 2,230,278,144 allocated bytes. This isolated 832×1216 test found no speedup. The upscaler code remains at the measured per-tile implementation.
+
+The next cache experiment is to measure first-order residual prediction against the existing hold-last approximation on the 421 and 415 eye cases. Preserve the final denoising steps and validate detection before opening a new five-seed holdout.
 
 ## Pending
 See benchmarks/blackwell/HANDOFF-CODEX.md.

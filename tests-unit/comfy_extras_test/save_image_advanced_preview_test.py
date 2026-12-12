@@ -1,4 +1,4 @@
-"""SaveImageAdvanced writes a content-addressed preview next to each EXR when assets are on."""
+"""SaveImageAdvanced preview and PNG output tests."""
 
 import sys
 from types import SimpleNamespace
@@ -97,3 +97,22 @@ def test_the_preview_pixels_match_the_golden_for_outputs_and_uploads(dirs, image
     uploaded = np.asarray(_decode_for_preview(str(dirs / "output" / entry["filename"])))
     assert written.tolist() == expected, "the save node's preview"
     assert uploaded.tolist() == expected, "the upload decoder's preview of the saved EXR"
+
+def test_png_compression_preserves_pixels_and_prompt(dirs, monkeypatch):
+    prompt = {"1": {"class_type": "LoadImage", "inputs": {"image": "sample.png"}}}
+    monkeypatch.setattr(args, "disable_metadata", False)
+    monkeypatch.setattr(SaveImageAdvanced, "hidden", SimpleNamespace(prompt=prompt, extra_pnginfo=None))
+    images = torch.linspace(0, 1, 64 * 64 * 3).reshape(1, 64, 64, 3)
+    fmt = {"format": "png", "bit_depth": "8-bit", "input_color_space": "sRGB"}
+    paths = []
+    for level in (None, -1, 1):
+        entry = SaveImageAdvanced.execute(images, "png", {**fmt, "compression_level": level}).ui["images"][0]
+        paths.append(dirs / "output" / entry["filename"])
+
+    assert paths[0].read_bytes() == paths[1].read_bytes()
+    with Image.open(paths[0]) as default, Image.open(paths[2]) as fast:
+        assert default.mode == fast.mode == "RGB"
+        assert default.size == fast.size == (64, 64)
+        assert default.tobytes() == fast.tobytes()
+        assert default.text == fast.text
+        assert "prompt" in fast.text

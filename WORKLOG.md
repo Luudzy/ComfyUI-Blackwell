@@ -16,3 +16,11 @@
 - Measured PCIe copy rates, VAE encode/decode, BF16 GEMM, SDPA and a native
   SM120 launch. The ER-SDE transfer experiment did not deliver a measurable
   warm-runtime improvement. Saved raw traces, reports and experiment branches.
+## 2026-12-12
+
+- Resumed the revised handoff and recovered the Obsidian decision history. Read model headers without loading tensors.
+- Rendered the seed 415 reference and cache variant sequentially. Compared this pair with the four completed pairs and reviewed eye colour in the existing outputs.
+- Measured lossless PyAV PNG compression on five saved images and added an optional PNG compression setting for validation.
+- Ran the two TeaCache threshold variants, the five-seed alternating holdout, the eye-refinement probes, and the KSampler-only pilot sequentially. Reviewed face and eye crops and kept the cache recipes experimental.
+- Verified PNG pixels and metadata on four API pairs. Added a regression test for the legacy omitted control. The focused suite passed 13 tests.
+- Measured the 4x-AnimeSharp autocast scopes with equal output and equivalent time and memory. Recorded the next predictive-cache experiment and retained the raw measurements locally.

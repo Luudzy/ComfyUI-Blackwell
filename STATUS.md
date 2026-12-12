@@ -126,3 +126,10 @@ Conclusion: native FP4 tensor cores are real (3-5x on large GEMMs) and are the o
 - v0.1.2 released from main (updater rework, publish guard). blackwell-dev contains main.
 - CORRECTION: server logs (user/comfyui_8189.log, 2026-12-10 20:07-20:12) show the real daily workflow measured earlier (73.1 s -> 43.9 s) ran One obsession_animaV5turbo via AnimaBoosterLoader: fp16 weights, no manual cast (native fp16 compute), 3988 MB fully resident, 448 LoRA patches. Those workflow numbers are valid for V5 Turbo. Only the micro-benchmarks (anima*.json) and the layer sensitivity sweep used the 29B V1 checkpoint. See docs/BOOSTER-INTEGRATION.md.
 - Note: `sys.argv` flags set before importing comfy do nothing unless `comfy.options.enable_args_parsing()` is called first (fixed in make_daily_workflow.py; to apply to layer_sensitivity_v2.py after the sweep).
+## 2026-12-12 Codex continuation
+
+- Verified the branch, v0.1.2 tag and headers of all four local NVFP4 derivatives. Recalibrated W4A4 remains rejected.
+- TeaCache K 0.25 + Face 0.20 reached 30.49 s median vs 39.90 s across seeds 411–415. An iris colour change on seed 413 blocks promotion.
+- K 0.20 + Face 0.25 + PNG 1 reached 21.11 s vs 24.85 s against BALANCED on five held-out seeds. Seed 421 lost eye refinement. K 0.20 alone also lost it on 421 and 415. Cache promotion remains blocked.
+- Save Image (Advanced) PNG level 1 verified through the API. Decoded pixels and metadata were identical. Median save time 1.97 to 0.44 s, file size 6.96 to 8.65 MB. Focused unit suite 13 passed.
+- One autocast context across 4x-AnimeSharp tiles reproduced the output exactly and showed no speedup. Next experiment and local artifacts are recorded in the Codex handoff.

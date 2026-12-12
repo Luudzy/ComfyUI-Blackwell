@@ -1969,6 +1969,7 @@ def _encode_image(
     file_format: str,
     bit_depth: str,
     colorspace: str,
+    compression_level: int | None = None,
 ) -> bytes:
     """Encode a single HxWxC (or channel-less HxW grayscale) tensor to PNG or
     EXR bytes in memory. Grayscale is written as single-channel PNG / Y-only EXR.
@@ -2020,6 +2021,8 @@ def _encode_image(
     codec.time_base = Fraction(1, 1)
     if file_format == "exr":
         codec.options = {"format": "half" if bit_depth == "16-bit float" else "float", "compression": "zip16"}
+    elif file_format == "png" and compression_level is not None and compression_level >= 0:
+        codec.options = {"compression_level": str(compression_level)}
 
     frame = av.VideoFrame.from_ndarray(img_np, format=spec["frame_fmt"])
     if spec["frame_fmt"] != spec["stream_fmt"]:
@@ -2121,6 +2124,10 @@ class SaveImageAdvanced(IO.ComfyNode):
                         IO.DynamicCombo.Option("png", [
                             IO.Combo.Input("bit_depth", options=["8-bit", "16-bit"], default="8-bit", advanced=True),
                             IO.Combo.Input("input_color_space", options=["sRGB"], default="sRGB", advanced=True),
+                            IO.Int.Input(
+                                "compression_level", default=-1, min=-1, max=9, optional=True, advanced=True,
+                                tooltip="Lower levels save faster and make larger PNGs with the same pixels. -1 uses the encoder default.",
+                            ),
                             IO.Combo.Input(
                                 "channels",
                                 options=["auto", "grayscale (1 channel)", "RGB (3 channels)", "RGBA (4 channels)"],
@@ -2268,7 +2275,10 @@ class SaveImageAdvanced(IO.ComfyNode):
                 if image.ndim == 2:
                     image = image.unsqueeze(-1)  # before conversion, which reads a 4-wide last dim as RGBA
                 image = _to_scene_linear(image, colorspace)
-            encoded = _encode_image(image, file_format, bit_depth, "linear" if file_format == "exr" else colorspace)
+            encoded = _encode_image(
+                image, file_format, bit_depth, "linear" if file_format == "exr" else colorspace,
+                compression_level=format.get("compression_level"),
+            )
 
             if write_metadata:
                 if file_format == "png":

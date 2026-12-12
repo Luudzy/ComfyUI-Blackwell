@@ -1,6 +1,28 @@
 # HANDOFF-CODEX — BLACKWELL HYPERSPEED, ROAD TO 10 SECONDS
 
-Updated: 2026-12-12T03:27:39.036Z (Claude Sonnet 5.5). State: HANDOFF_READY (Claude quota reached 85% at 04:55 UTC; transferred to Codex) (see .blackwell-runs/codex_handoff/state.txt; HANDOFF_READY is written only at transfer).
+Updated: 2026-12-12T05:33:18Z (Codex). State: HANDOFF_READY. Claude transferred the project after the 04:55 UTC quota check.
+
+## Codex checkpoint (2026-12-12)
+
+- Work is on `blackwell-dev` at `0e339e34a` with local working-tree edits recorded below. Local `main` and `blackwell-v0.1.2` both point to `26f92c374`. Repo-local Git identity is Luudzy. The existing origin is Luudzy/ComfyUI-Blackwell.
+- Header checks verified the source and four derived safetensors. Latest is `v5_nvfp4_e12r.safetensors` (04:38:43 UTC, 3,892,828,940 bytes), with 12 quantized linears and 12 input scales. The previous static W4A4 rejection still applies. The source checkpoint was kept read-only.
+- Seed 415 completed the K 0.25 / Face 0.20 set against BALANCED. Across 411–415, total median 30.49 vs 39.90 s. The candidate changed amber eyes to green on 413. Both K 0.20 variants preserved the 413 eyes. The Face 0.15 and Face 0.25 variants measured 32.29 s (IQR 6.31, SSIM 0.9826) and 30.35 s (IQR 4.08, SSIM 0.9814).
+- Held-out paired seeds 421–425, after warmup on 420, alternated BALANCED with K 0.20 / Face 0.25 / PNG 1 on one server. Total median 24.85 vs 21.11 s, IQR 10.38 vs 2.82 s, PSNR 31.83 dB, SSIM 0.9878. Three seeds naturally had no face refinement. On seed 421 BALANCED performed eye refinement (3.65 s) and the candidate ran the detector without refinement (0.26 s). E3, promotion blocked.
+- Reducing Face to 0.15 or caching Face 0.20 alone also missed eye refinement on 421. Capping both windows at 0.85 restored both refinements with exactly the BALANCED pixels (32.25 vs 33.68 s, including PNG level 1). KSampler and FaceDetailer timings returned to BALANCED. K 0.20 alone plus PNG 1 reached 36.42 s vs 39.90 s on 421, 412, 413, 415 and 424, but lost eye refinement on 421 and 415. Do not promote these cache settings.
+- PNG post-processing shipped in the working tree as an optional compression field on Save Image (Advanced). Level 1 versus default preserved decoded pixels and PNG metadata via the API across four 3328×4864 images. Median save node 1.97 to 0.44 s, median size 6.96 to 8.65 MB. The default path and inherited workflow compatibility are covered. Focused PNG/EXR suite: 13 passed.
+- Isolated 4x-AnimeSharp RRDBNet: per-tile FP16 autocast at 2.5658 s median vs one context at 2.5734 s, 5 repetitions each. Exact FP32 output and identical 2,230,278,144-byte allocator peaks. Retain per-tile contexts.
+- Local raw logs, quality JSON and eye crops: `.blackwell-runs/codex-validation/{thresholds-valid,final,eye-gate,sampler-only}`, `thresholds_review.json`, `upscale_autocast.json`. Scratch tools and images are git-ignored. See `OVERNIGHT-HYPERSPEED-REPORT.md` for timing tables and project notes in Obsidian.
+
+- The Obsidian project note was updated and verified. Rebuilding the vault-wide graph index failed on its write ACL. The note remains available at its project path.
+
+### Next exact step
+
+1. Prototype a read-only residual trace in an isolated benchmark using the Anima model patcher and full V5 Turbo workflow. Compare first-order prediction against hold-last at the same candidate skip points on 421 and 415. Scope the history to each sampling call. Promote to another rendered holdout only if the trace improves prediction error and the renderer preserves the eye refinement on both probe seeds.
+2. Profile SAM/YOLO and VAE costs using the recorded refinement cases. The PNG compression control is available now. Any lower step count remains a separate visual experiment.
+3. For mixed precision, verify available W4A16 GEMM support and break-even on real sampler and crop shapes before connecting `comfy_blackwell/precision.py`. The existing W4A4 calibration and the two autocast scopes are closed for their tested setups.
+
+Tracked working-tree edits: `comfy_extras/nodes_images.py`, `tests-unit/comfy_extras_test/save_image_advanced_preview_test.py`, `docs/PROFILES.md`, `STATUS.md`, `WORKLOG.md`, this handoff and `OVERNIGHT-HYPERSPEED-REPORT.md`.
+
 
 ## Mission
 Experimental opt-in HYPERSPEED profile for the daily Anima V5 Turbo workflow (832x1216, 30 steps, FaceDetailer 768/24, EyeDetailer 512/16, 4x-AnimeSharp, final 3328x4864 PNG saved) on RTX 5060 8 GB, SM120, Windows.
@@ -13,10 +35,10 @@ One heavy GPU job at a time. Check process ownership before killing. Do not touc
 Executor-cache trap: confirm node "2:KSampler" (and 24/44 FaceDetailer when a face exists) appears in per-node times. Some seeds produce no face, then Detailers do not run: record it.
 
 ## Environment
-Python: D:/projetos/comfyui/.venv/Scripts/python.exe (torch 2.14, Comfy Kitchen). Server: `.venv/Scripts/python.exe main.py --listen 127.0.0.1 --port 8190 --fast fp16_accumulation --use-ck-attention`.
+Python: D:/projetos/comfyui/.venv/Scripts/python.exe (verified torch 2.12.1+cu130 and Comfy Kitchen 0.2.43). Server: `.venv/Scripts/python.exe main.py --listen 127.0.0.1 --port 8190 --fast fp16_accumulation --use-ck-attention`.
 Workflows (API json, git-ignored): .blackwell-runs/daily_v5.json (base), daily_tc_*.json / daily_tck_*.json (TeaCache), daily_e12s.json etc.
 Runner: `.venv/Scripts/python.exe benchmarks/blackwell/run_ws.py http://127.0.0.1:8190 <wf.json> 399,401,402 <outdir>` (399 = warmup). Quality: benchmarks/blackwell/quality_metrics.py <ref_dir> <cand_dir> <glob>. References: .blackwell-runs/out_BASE (BALANCED, seeds 399,401-403), out_BALANCED.
-Models: source V5 Turbo at F:/ComfyUI_windows_portable/ComfyUI/models/diffusion_models/One obsession_animaV5turbo.safetensors (read only). Derived (local, never publish, ~2.9 GB each) in D:/projetos/comfyui/models/diffusion_models/: v5_nvfp4_mlp48_static (46 layers), v5_nvfp4_e12_static, v5_nvfp4_e12_dyn. Disk D: had 59 GB free at start; delete derived files you no longer need.
+Models: source V5 Turbo at F:/ComfyUI_windows_portable/ComfyUI/models/diffusion_models/One obsession_animaV5turbo.safetensors (read only). Derived (local, never publish, 3.1–3.9 GB each) in D:/projetos/comfyui/models/diffusion_models/: v5_nvfp4_mlp48_static (46 layers), v5_nvfp4_e12_static, v5_nvfp4_e12_dyn, v5_nvfp4_e12r. Disk D: had 59 GB free at start; delete derived files you no longer need.
 Converter: benchmarks/blackwell/make_nvfp4_v5.py <src> <dst> --sens results/sensitivity_v5turbo_mlp.json --max-err X [--amax same.json --margin M] (needs the GPU; stop the server first).
 Obsidian: F:/OBISIDIAN/Ludy/06-Projetos/ComfyUI Blackwell Edition (project notes only). Obsidian MCP was down (ECONNREFUSED) in this session; edit the markdown files directly and run the vault's build_graph_index.py after.
 
