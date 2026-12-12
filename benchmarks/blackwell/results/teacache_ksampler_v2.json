@@ -1,0 +1,78 @@
+{
+ "meta": {
+  "date": "2026-12-12",
+  "flags": "BALANCED",
+  "workflow": "daily V5 Turbo seeds 401-403 (399 warm)",
+  "reference": "out_BASE (BALANCED no cache)",
+  "validity": "KSampler (2) and FaceDetailer (24) present in per-node times of every run; EyeDetailer skipped on 402/403 exactly like the reference seeds"
+ },
+ "variants": {
+  "tcK15_default": {
+   "desc": "AnimaTeaCache 0.15 adaptive, KSampler only (earlier run)",
+   "psnr": 38.07,
+   "ssim": 0.989,
+   "ks_gain": "small (~-1.6 s total)",
+   "class": "E2"
+  },
+  "tcK20": {
+   "ks": [
+    16.42,
+    16.41,
+    16.33
+   ],
+   "total": [
+    36.79,
+    29.98,
+    30.34
+   ],
+   "psnr": 35.23,
+   "ssim": 0.983,
+   "luma": 1.002,
+   "class": "E2 pending unseen seeds"
+  },
+  "tcK25": {
+   "ks": [
+    14.78,
+    15.32,
+    14.67
+   ],
+   "total": [
+    35.42,
+    28.27,
+    29.18
+   ],
+   "psnr": 32.59,
+   "ssim": 0.979,
+   "luma": 1.003,
+   "note": "seed 401 eye colour changed yellow->green (EyeDetailer ran)",
+   "class": "E2/E3"
+  },
+  "tcK30": {
+   "psnr": 23.7,
+   "ssim": 0.933,
+   "class": "R/E3 (cliff between 0.25 and 0.30)"
+  },
+  "tcKF_k25_face20": {
+   "ks": [
+    14.74,
+    15.34,
+    14.59
+   ],
+   "face": [
+    3.82,
+    3.14,
+    3.74
+   ],
+   "total": [
+    29.53,
+    23.83,
+    23.59
+   ],
+   "psnr": 33,
+   "ssim": 0.979,
+   "luma": 1.002,
+   "note": "FaceDetailer 9.3 -> 3.1-3.8 s with TeaCache 0.2 on node 24 only; eye colour changed on seed 401 (same as tcK25, so caused by the KSampler cache); eye region and face crops need review on more seeds",
+   "class": "E3 -> E2 candidate"
+  }
+ }
+}
