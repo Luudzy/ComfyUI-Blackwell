@@ -39,3 +39,9 @@ v0.2 experiments: FP8 end to end, torch.compile root cause, NVFP4, CUDA Graphs, 
 - Safe and merged-ready: Save Image (Advanced) PNG compression_level (default -1 = unchanged), identical pixels, node 0.44 s vs 1.97 s.
 - Open: first-order residual prediction vs hold-last on seeds 421/415; SAM/YOLO and VAE profiling; W4A16 break-even; opt-in HYPERSPEED profile. 10 s is not reachable with equivalent quality (KSampler floor ~14 s).
 - Quota tooling: benchmarks/blackwell/handoff (statusline_quota.py, quota_check.py, launch_codex.ps1 with the unelevated sandbox).
+
+## 2026-12-12 — V2 takeover, supersedes earlier instructions
+
+Use blackwell-dev exclusively. Main and the stable tag remain at 26f92c374. The old daily totals used inverted conditioning. See benchmarks/blackwell/results/INVERTED-CONDITIONING.md. No W4A4 or layer sweeps to repeat. K 0.20 / Face 0.25 with PNG 1 is an E3 comparator. Cache windows in experimental_nodes/blackwell_v2 are scoped per sampling call. Do not ship a profile until a new holdout passes.
+
+The first pilot had a client stall on BALANCED 60201 and an unexpected OS restart during Portable 60202. The old server and runner were confirmed gone. The separate reverse-order pilot02 started with seed 60200 for warmup, then 60202 and 60201. Check process, logs, PNGs and the GPU lock before resuming. Never infer success from folder existence. See the current handoff for progress.

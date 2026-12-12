@@ -18,8 +18,15 @@ Base: ComfyUI v0.48.0 (upstream commit 7569d1c57).
 - Validated install, diagnose and update scripts in a throwaway clone.
 
 ## Unreleased (v0.2, blackwell-dev only)
+- Add: optional PNG compression level on Save Image (Advanced); level 1 keeps decoded pixels and metadata, 0.44 s vs 1.97 s per 3328x4864 image. Default unchanged. Candidate for the next stable release (not published).
 - Add NVFP4 simulator, Anima layer sensitivity sweep (resumable v2), report engine, Pareto selection, per-layer precision policy and Kitchen audit. No behavior change for users.
 
 ## 0.1.2
 - update_blackwell.ps1: separates origin (this fork) from upstream, reports the latest release tag, refuses to apply over local changes unless -Stash, -FixRemotes for missing remotes.
 - Add benchmarks/blackwell/check_publish.py (models, caches, images, secrets, large files) used by CI.
+
+## Unreleased — HyperSpeed V2 experiments
+
+- Fix daily prompt assignment using conditioning links. Mark prior affected reports and recover detector evidence.
+- Add isolated V5 paired runs, full-resolution region metrics and a sampler-local experimental cache.
+- Add Windows SM120 CUDA Graph and TensorRT block probes. Preserve default inference and stable profiles.

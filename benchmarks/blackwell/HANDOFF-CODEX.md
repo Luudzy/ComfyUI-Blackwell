@@ -1,6 +1,12 @@
 # HANDOFF-CODEX — BLACKWELL HYPERSPEED, ROAD TO 10 SECONDS
 
-Updated: 2026-12-12T05:33:18Z (Codex). State: HANDOFF_READY. Claude transferred the project after the 04:55 UTC quota check.
+## Current V2 work — 2026-12-12
+
+Codex is developing blackwell-dev. All older handoff tasks below are historical. Do not start another agent. Inspect owner.py status, active process creation times, port 8190 and gpu.lock before using the GPU. Git and the stable tag were checked. Use 26f92c374 as the v0.1.2 reference.
+
+The conditioning fix and recovery are committed. Historical run2 is inverted, run4 is diagnostic and run5 is incomplete. The pilot01 Portable process was interrupted by an OS restart. Keep its partial records. The reverse-order pilot02 uses identical settings and seed 60200 as warmup. Verify using paired_report.py, then run the TensorRT RRDB trunk in isolation. TensorRT bindings are local to .blackwell-runs/v2/trt-10.16.1. See OVERNIGHT-HYPERSPEED-REPORT.md for block measurements. No release approval.
+
+## Historical transfer from Claude
 
 ## Ownership protocol (read first)
 - The single source of truth is `.blackwell-runs/owner.json`, managed by `benchmarks/blackwell/handoff/owner.py` (status | transfer | finished | validate | claim | gpu-acquire | gpu-release).

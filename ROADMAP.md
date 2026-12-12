@@ -14,3 +14,10 @@ Targets are goals, not guarantees. Baseline 43.4-43.9 s on the reference Anima w
 
 ## v0.2 status (2026-12-11)
 Done: Kitchen audit, simulator, sensitivity tooling, precision policy. In progress: full sensitivity sweep. Next: candidate selection, ConvRot/W4A8 trials, mixed precision, adaptive dispatch, EXTREME and LOW VRAM profiles (experimental only).
+
+## V2 priorities after conditioning correction
+
+1. Require per-seed PNG metadata, successful prompt status, verified crop counts and alternating warm measurements. Repeat the pilot in reverse order, then a separate unseen holdout of at least five seeds.
+2. Check the 23-block TensorRT trunk with variable edge tiles, exact output dimensions and final pixel errors. Test representative DiT and VAE components separately. Measure engine construction and memory before integration.
+3. Evaluate bounded feature reuse separately in each sampler. Measure drift and fallback on near-threshold detector cases. Keep fewer-step strategies separate from equivalent inference.
+4. Promote no profile from micros or mixed crop counts. Keep QUALITY and BALANCED stable. HYPERSPEED, EXTREME and LOW VRAM require evidence before default changes.

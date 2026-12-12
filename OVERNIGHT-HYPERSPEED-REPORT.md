@@ -85,3 +85,22 @@ results/adaptive_steps_v1.json: KSampler 14.1 s at 24 steps, 11.8 s at 20, 9.5 s
 
 ## Pending
 See benchmarks/blackwell/HANDOFF-CODEX.md.
+
+## 2026-12-12 — V2 corrections
+
+The previous daily end-to-end timings and visual results are historical. See [conditioning provenance](benchmarks/blackwell/results/INVERTED-CONDITIONING.md). The first-order experiment remains rejected for the tested regime. The earlier claim of an absolute time floor is unproven. Measured GEMM and lossless PNG comparisons remain useful.
+
+A clean pilot uses the [V5 reference graph](benchmarks/blackwell/v5-reference.json) with local LoRAs, fixed eye denoise 0.45 and one final PNG, without diagnostics on the timed path. Use paired_v2.py NAME --source benchmarks/blackwell/v5-reference.json --loras FILE_A FILE_B --seeds 60200 60201 60202. Run paired_report.py on the resulting directory. Repeat in reverse server and measured seed order. The first seed is always excluded. Group by the exact number of face and eye crops. Do not combine different counts or fixed-crop trials.
+
+In pilot01, 60202 had a full face and two eye refinements. BALANCED took 63.98 s, QUALITY 72.49 s and HYPERSPEED 35.05 s. Portable was interrupted during the face sampler. The earlier BALANCED 60201 had a 21.41 s telemetry gap and a client/server timing discrepancy. Keep it excluded. The two BALANCED versus HYPERSPEED pairs showed matching green eyes and winter portrait composition on inspection, with altered lash lines, highlights and eyelids. Full-resolution eye SSIM ranged from 0.671 to 0.709 against quarter-resolution whole-image SSIM of 0.962–0.971. No hand evidence in these portraits. E3.
+
+### Native RRDB probe
+
+Windows RTX 5060, FP16 features, first dense residual block, two source regions. [Measurements](benchmarks/blackwell/results/rrdb_native_v2.json) include 12 CUDA event pairs per method. TensorRT 10.16.1.11 was loaded from an isolated CUDA 13 wheel directory. No model was exported.
+
+| Tile | Eager ms | CUDA Graph ms | TensorRT ms | TRT build s |
+|---|---:|---:|---:|---:|
+| 128 | 2.591 | 1.247 | 1.021 | 31.16 |
+| 512 | 22.332 | 22.295 | 14.075 | 46.19 |
+
+The Graph reproduced both inputs exactly. On 512 the capture plus warmup cost 103.24 ms and reserved an additional 186,646,528 allocator bytes. TensorRT had maximum feature error 0.001953 and relative L2 up to 0.000631. The 512 engine required 251,660,288 context bytes. The profiler recorded 6.63 ms of eager concatenation. Builder levels and stream selection differed between tile sizes. No extrapolation to a whole workflow. [NVIDIA support matrix](https://docs.nvidia.com/deeplearning/tensorrt/10.x.x/getting-started/support-matrix.html) and [PyTorch CUDA graph constraints](https://docs.pytorch.org/docs/stable/notes/cuda.html).
