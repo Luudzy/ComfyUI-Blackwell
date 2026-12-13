@@ -5,6 +5,8 @@
 - Added explicit daily and reference sampling studies, saved-file timing, crop completion checks and synchronized stage attribution.
 - Added an isolated TensorRT RRDB probe with optional managed workspace and GPU contention detection. Experimental only.
 - Avoided the intermediate int32 tensor when converting CPU images to 8-bit PNG. Compression defaults and metadata rules are unchanged.
+- Scoped predictive cache state per sampler and added isolated CPU composition, parallel PNG, text projection and detector-retry experiments.
+- Matched regions one to one and tested both PNG widget layouts. No automatic thresholds or sampling changes.
 - Native interface work remains on a separate experimental branch. No stable release or installer change.
 
 

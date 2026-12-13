@@ -29,3 +29,10 @@ Done: Kitchen audit, simulator, sensitivity tooling, precision policy. In progre
 2. Check the 23-block TensorRT trunk with variable edge tiles, exact output dimensions and final pixel errors. Test representative DiT and VAE components separately. Measure engine construction and memory before integration.
 3. Evaluate bounded feature reuse separately in each sampler. Measure drift and fallback on near-threshold detector cases. Keep fewer-step strategies separate from equivalent inference.
 4. Promote no profile from micros or mixed crop counts. Keep QUALITY and BALANCED stable. HYPERSPEED, EXTREME and LOW VRAM require evidence before default changes.
+
+## V3 validation sequence
+
+1. Complete the counterbalanced reference study when the GPU is exclusive, then test the managed TensorRT stream. Use fresh run names and retain rejected rows.
+2. Measure BLEND, PNG4 and KV64 against PNG1 separately with actual dispatch, crop and pixel checks. Include all PROTECTED attempts in wall time.
+3. Keep front-facing retries opt-in. Select unseen holdouts after inspecting the full-frame images and both eyes.
+4. On the separate native branch compare the Rust window, WebView2 and Brave on the same backend. CPU client-only results cannot settle the window comparison.

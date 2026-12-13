@@ -157,3 +157,7 @@ The 125-test suite covers the revised sampler cache, dynamic PNG options and par
 The new BLEND experiment compiles C++ and passed full-resolution CPU tests for random tiles and manipulated overlap regions. Both layouts matched the reference bit for bit. 131 tests passed with the native test enabled. BLEND has no full GPU run yet.
 
 KV64 keeps a bounded per-sampler text projection cache. First V5 cross-attention block verified on CPU with real weights, synthetic inputs and eight bit-exact comparisons. GPU dispatch and quality remain unvalidated. 142 tests passed with native coverage.
+
+### Detector and native UI checkpoint
+
+149 focused Python tests with the native compositor, 14 Rust tests, eight interactive protocol submissions on CPU and four headless client series of 64 outputs. The inspector supports reversible step presets on the known detector chain. One-to-one region diagnostics confirm a minimum fixed-eye SSIM of 0.629 for daily01 HYPERSPEED. The opt-in PROTECTED retry requires actual GPU validation. No stable changes.

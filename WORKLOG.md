@@ -71,3 +71,7 @@ Built and checked a C++ CPU path for the six-tile fixture. The median on precomp
 ### 2026-12-13 · Anima invariant projection probe
 
 The first V5 cross-attention block passed an eight-input CPU comparison including context replacement. KV64 is restricted to an isolated runner. The native-enabled suite passed 142 tests. The real GPU comparison remains queued behind the reference study.
+
+### 2026-12-13 · Regional diagnostics
+
+Replayed corrected pre-detailer scores and six final images. Confirmed the installed detector returns one-element confidence arrays and validated the observer on 18 CPU calls. Added a single guarded retry with billing and explicit review. The Rust client verified synchronized preset changes, burst handling and direct RGB conversion. Its separate CPU-only 256-output screen measured p50 68.043 ms versus 86.241 ms with the older conversion.

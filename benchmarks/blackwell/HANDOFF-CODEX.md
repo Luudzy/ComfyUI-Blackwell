@@ -2,6 +2,8 @@
 
 ## V3 · 2026-12-13
 
+The latest CPU checkpoint includes BLEND, PNG4, KV64 and the PROTECTED portrait retry. All are pending controlled GPU validation. No promotion from CPU tests. The UI branch includes a two-preset inspector, 14 Rust tests and a 256-job headless transport comparison. The full engine test command uses BLACKWELL_TEST_BLEND=1 with pytest on tests-unit/blackwell_test and tests-unit/comfy_extras_test/save_image_advanced_preview_test.py. The native test requires local Windows clang++. Preserve incomplete directories and use fresh run names.
+
 Keep Codex ownership exclusive while the active goal continues. The separate UI checkout is experimental/native-ui-rust. Do not automatically start a second agent. The latest results are in HYPERSPEED-V3-REPORT.md. Preserve .blackwell-runs/v3/native02 as an interrupted warmup due to GPU contention.
 
 The next GPU task is to compare 30/24/16 and 20/16/10 using one resident BALANCED server. Check ownership, process state, disk, available RAM, temperature, GPU activity and the dedicated-memory guard first. Wait for external GPU loads to finish. No other process should be stopped. From the root use the project venv.
