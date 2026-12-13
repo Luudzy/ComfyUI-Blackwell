@@ -8,6 +8,7 @@ from statistics import median, quantiles
 
 from recover_dm import check_image, require, verify_sampling
 from workflow_audit import problems
+import spectral_profiles as spectral
 
 NODES = {"2": "sampler", "7": "decode", "24": "face", "44": "eye", "19": "upscale", "40": "save"}
 
@@ -82,6 +83,8 @@ def load(folder, *, allow_interrupted=False):
         seed = row["seed"]
         require(row["profile"] == folder.name and row["status"] == "success" and row["warmup"] == (i == 0), "status")
         require(verify_sampling(section, graph) == [row["face"], row["eye"]], "stage evidence")
+        if folder.name in spectral.PROFILES:
+            row["dispatch"] = spectral.dispatch(section, graph, folder.name)
         if folder.name == "SAM1":
             row["sam"] = verify_sam(section, row["eye"])
         if folder.name == "KV64":

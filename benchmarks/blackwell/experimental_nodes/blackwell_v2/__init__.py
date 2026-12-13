@@ -63,9 +63,48 @@ class BlackwellSamRegions(io.ComfyNode):
         return io.NodeOutput(for_regions(sam_model, core))
 
 
+class BlackwellSpectral(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(node_id="BlackwellSpectral", display_name="Anima spectral study (E3)",
+                         category="blackwell/experimental", is_experimental=True,
+                         inputs=[io.Model.Input("model"), io.Combo.Input("strategy", options=[
+                             "hidden", "output", "hidden8", "output8", "dct50", "dct75"])],
+                         outputs=[io.Model.Output()])
+
+    @classmethod
+    def execute(cls, model, strategy):
+        from .forecast import spectrum_sampler
+        from .progressive import speed_sampler
+        if (model.get_all_wrappers(WrappersMP.SAMPLER_SAMPLE)
+                or model.get_all_wrappers(WrappersMP.DIFFUSION_MODEL)
+                or "model_function_wrapper" in model.model_options):
+            raise ValueError("Use a separate model branch without another sampling patch")
+        if strategy.startswith("dct"):
+            wrapper = speed_sampler(int(strategy[-2:]) / 100)
+        else:
+            wrapper = spectrum_sampler(strategy.rstrip("8"), 8 if strategy.endswith("8") else 6)
+        patched = model.clone()
+        patched.add_wrapper_with_key(WrappersMP.SAMPLER_SAMPLE, "blackwell_spectral", wrapper)
+        return io.NodeOutput(patched)
+
+
+class BlackwellSpatialVAE(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(node_id="BlackwellSpatialVAE", display_name="Single-frame WanVAE (E3)",
+                         category="blackwell/experimental", is_experimental=True,
+                         inputs=[io.Vae.Input("vae")], outputs=[io.Vae.Output()])
+
+    @classmethod
+    def execute(cls, vae):
+        from .spatial_vae import spatial_vae
+        return io.NodeOutput(spatial_vae(vae))
+
+
 class BenchmarkExtension(ComfyExtension):
     async def get_node_list(self):
-        result = [BlackwellGuardedCache, BlackwellTrtUpscale, BlackwellSamRegions]
+        result = [BlackwellGuardedCache, BlackwellTrtUpscale, BlackwellSamRegions, BlackwellSpectral, BlackwellSpatialVAE]
         if os.environ.get("BLACKWELL_KV_PROBE") == "64":
             from comfy.ldm.cosmos.predict2 import Attention
             from .conditioning_kv import with_kv

@@ -17,6 +17,7 @@ import pynvml as nv
 from gpu_guard import Guard
 from paired_report import verify_kv, verify_sam
 import protected_pair
+import spectral_profiles as spectral
 from recover_dm import check_image, require, verify_sampling
 from run_ws import run
 from sampling_v3 import DAILY, GRID, OPTIONS, REFERENCE, SAMPLERS, configure, plan
@@ -63,6 +64,8 @@ def workflow(source, profile, loras=None, steps=REFERENCE, sampler="euler_ancest
         inputs = graph["2"]["inputs"]
         graph["text-kv"] = {"class_type": "BlackwellTextKV", "inputs": {"model": inputs["model"]}}
         inputs["model"] = ["text-kv", 0]
+    if profile in spectral.PROFILES:
+        spectral.install(graph, profile)
     if profile == "SAM1":
         eye = graph["44"]["inputs"]
         require("eye-sam" not in graph and eye["sam_detection_hint"] == "center-1", "unexpected eye settings")
@@ -137,13 +140,15 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False, compa
     if profile == "PNG4":
         env["PYTHONPATH"] = str(Path(__file__).resolve().parent)
         env["BLACKWELL_PNG_PROBE"] = "4"
-    if profile in GUARDED or profile in TRT or profile in ("PNG4", "BLEND", "KV64", "SAM1", "PROTECTED"):
+    if profile == "PCACHE_K":
+        cmd.append("blackwell_pcache")
+    if profile in GUARDED or profile in TRT or profile in spectral.MODES or profile in ("VAE2D", "PNG4", "BLEND", "KV64", "SAM1", "PROTECTED"):
         with extra.open("a", encoding="utf-8") as paths:
             paths.write(f"guarded:\n  custom_nodes: {(Path(__file__).parent / 'experimental_nodes').resolve().as_posix()}\n")
         cmd.append("blackwell_detector" if profile == "PROTECTED" else "blackwell_v2")
     if profile == "PORTABLE":
         cmd.append("--windows-standalone-build")
-    if profile in ("BALANCED", "HYPERSPEED", "PROTECTED", "PNG1", "PNG4", "BLEND", "KV64", "SAM1", *TRT) or profile in GUARDED:
+    if profile in ("BALANCED", "HYPERSPEED", "PROTECTED", "PNG1", "PNG4", "BLEND", "KV64", "SAM1", *spectral.PROFILES, *TRT) or profile in GUARDED:
         cmd.extend(["--fast", "fp16_accumulation", "--use-ck-attention"])
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 8190))
@@ -211,6 +216,8 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False, compa
             if profile == "PNG4":
                 require(section.count("Blackwell PNG stripes=4 size=3328x4864") == 1, "missing parallel PNG dispatch")
             face, eye = verify_sampling(section, graph)
+            if profile in spectral.PROFILES:
+                print("dispatch", spectral.dispatch(section, graph, profile), flush=True)
             if profile == "SAM1":
                 verify_sam(section, eye)
             row = dict(profile=profile, arm=arm, seed=seed, warmup=index == 0, total=total, nodes=times,
@@ -270,7 +277,7 @@ async def run_profiles(args, guard):
                 "screen one uninstrumented BALANCED or PNG1 server at a time")
         plan(args.seeds, args.compare)
     v3 = (args.compare or args.daily or args.steps or args.instrument or args.sampler != "euler_ancestral"
-          or set(args.profiles).intersection((*TRT, "PNG1", "PNG4", "BLEND", "KV64", "SAM1")))
+          or set(args.profiles).intersection((*TRT, "PNG1", "PNG4", "BLEND", "KV64", "SAM1", *spectral.PROFILES)))
     folder = RUNS / ("v3" if v3 else "v2") / args.name
     folder.mkdir(parents=True, exist_ok=False)
     subprocess.run([sys.executable, OWNER, "gpu-acquire", "paired_v2"], check=True)
@@ -300,7 +307,7 @@ if __name__ == "__main__":
     parser.add_argument("--loras", nargs=2, help="LoRA file names at nodes 22 and 55, respectively")
     parser.add_argument("--portable", type=Path, default=Path("F:/ComfyUI_windows_portable"))
     parser.add_argument("--seeds", type=int, nargs="+", required=True, help="first seed is excluded as warmup")
-    parser.add_argument("--profiles", nargs="+", choices=(*PROFILES, *GUARDED, *TRT, "PNG1", "PNG4", "BLEND", "KV64", "SAM1", "PROTECTED"), default=PROFILES)
+    parser.add_argument("--profiles", nargs="+", choices=(*PROFILES, *spectral.PROFILES, *GUARDED, *TRT, "PNG1", "PNG4", "BLEND", "KV64", "SAM1", "PROTECTED"), default=PROFILES)
     strategy = parser.add_mutually_exclusive_group()
     strategy.add_argument("--daily", action="store_true", help="experimental 20/16/10, separate from the 30/24/16 reference")
     strategy.add_argument("--steps", type=int, nargs=3, metavar=("K", "FACE", "EYE"))
