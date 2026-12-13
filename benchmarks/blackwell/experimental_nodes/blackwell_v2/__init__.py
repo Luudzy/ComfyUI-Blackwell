@@ -69,7 +69,7 @@ class BlackwellSpectral(io.ComfyNode):
         return io.Schema(node_id="BlackwellSpectral", display_name="Anima spectral study (E3)",
                          category="blackwell/experimental", is_experimental=True,
                          inputs=[io.Model.Input("model"), io.Combo.Input("strategy", options=[
-                             "hidden", "output", "hidden8", "output8", "dct50", "dct75"])],
+                             "hidden", "output", "hidden8", "output8", "teacher", "dct50", "dct75"])],
                          outputs=[io.Model.Output()])
 
     @classmethod

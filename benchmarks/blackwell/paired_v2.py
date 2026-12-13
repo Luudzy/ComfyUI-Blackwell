@@ -224,7 +224,8 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False, compa
             if profile == "SAM1":
                 verify_sam(section, eye)
             row = dict(profile=profile, arm=arm, seed=seed, warmup=index == 0, total=total, nodes=times,
-                       face=face, eye=eye, trace=trace, instrumented=instrument, sha256=digest, status="success")
+                       face=face, eye=eye, trace=trace, instrumented=instrument or profile == "SPEC_TRACE",
+                       sha256=digest, status="success")
             if profile == "PROTECTED":
                 row["warmup"] = seed == seeds[0]
                 row["regions"] = protected_pair.evidence(section)

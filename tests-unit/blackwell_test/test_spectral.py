@@ -239,3 +239,23 @@ def test_schedule_review_only_allows_step_changes():
         modified[node]["inputs"][key] = value
         with pytest.raises(ValueError):
             verify_graph(reference, modified)
+
+
+def test_teacher_returns_full_trajectory_and_scores_tail(caplog):
+    import logging
+
+    model = FakeModel()
+    state = Forecast(list(range(20, -1, -1)), "teacher")
+    with caplog.at_level(logging.INFO):
+        for i in range(20):
+            actual = state(model.apply_model, args_for(i))
+            assert actual.eq(1 + (20 - i) ** 2).all()
+    assert not state.rows and not state.predicted and state.full == model.calls == 20
+    assert not model.final_layer._forward_pre_hooks
+    section = caplog.text + "Blackwell Spectrum mode=teacher degree=6 full=20 predicted=- resets=0 bytes=256"
+    graph = workflow(B / "v5-reference.json", "SPEC_TRACE", steps=(20, 16, 10))
+    rows = dispatch(section, graph, "SPEC_TRACE")["relative_l2"]
+    assert len(rows) == 12 and rows[-1]["step"] == 19
+    assert rows[0]["hold"] == pytest.approx((13**2 - 12**2) / (1 + 12**2), abs=1e-6)
+    with pytest.raises(ValueError):
+        dispatch(section.replace("teacher step=19", "teacher step=18"), graph, "SPEC_TRACE")

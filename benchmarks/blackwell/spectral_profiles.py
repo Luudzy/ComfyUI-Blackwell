@@ -4,7 +4,7 @@ import re
 from recover_dm import require
 
 MODES = {"SPEC_HEAD": "hidden", "SPEC_OUT": "output", "SPEC_H8": "hidden8", "SPEC_O8": "output8",
-         "SPEED50": "dct50", "SPEED75": "dct75"}
+         "SPEC_TRACE": "teacher", "SPEED50": "dct50", "SPEED75": "dct75"}
 PROFILES = (*MODES, "PCACHE_K", "TEA_K", "VAE2D", "W8QKV")
 
 
@@ -60,6 +60,16 @@ def dispatch(section, graph, profile):
     if profile == "TEA_K":
         require(graph["v4-k"]["class_type"] == "AnimaTeaCache", "missing TeaCache node")
         return dict(full=None, skipped=None)
+    if profile == "SPEC_TRACE":
+        totals = re.findall(r"Blackwell Spectrum mode=teacher degree=6 full=(\d+) predicted=- resets=0 bytes=(\d+)",
+                            section)
+        require(len(totals) == 1 and int(totals[0][0]) == n and 0 < int(totals[0][1]) <= 384 << 20,
+                "missing full teacher run")
+        matches = re.findall(r"Blackwell teacher step=(\d+) output=([\d.]+) hidden=([\d.]+) hold=([\d.]+)", section)
+        require([int(m[0]) for m in matches] == list(range(8, n)), "incomplete teacher errors")
+        return dict(full=n, history_bytes=int(totals[0][1]),
+                    relative_l2=[dict(step=int(i), output=float(a), hidden=float(b), hold=float(c))
+                                 for i, a, b, c in matches])
     if profile.startswith("SPEC"):
         calls = re.findall(r"Blackwell Spectrum mode=(hidden|output) degree=(\d+) full=(\d+) predicted=([\d,-]+) "
                            r"resets=(\d+) bytes=(\d+)", section)

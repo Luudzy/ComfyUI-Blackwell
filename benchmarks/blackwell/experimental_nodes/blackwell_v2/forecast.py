@@ -60,6 +60,40 @@ class Forecast:
         self.rows.clear()
         self.key = self.last = None
 
+    def diagnose(self, executor, step, latent, timesteps, context, rest, kwargs):
+        """Score both forecasts against the same full raw output. Never feed a prediction back."""
+        model = executor.class_obj
+        capture = []
+        hook = model.final_layer.register_forward_pre_hook(lambda _, inputs: capture.append(inputs[0].detach()))
+        try:
+            output = executor(latent, timesteps, context, *rest, **kwargs)
+        finally:
+            hook.remove()
+        self.full += 1
+        if len(capture) != 1:
+            raise ValueError("ambiguous Anima head call")
+        hidden = capture[0]
+        size = (hidden.nbytes + output.nbytes) * self.rows.maxlen
+        if size > 384 << 20:
+            raise ValueError("teacher history exceeds budget")
+        if len(self.rows) == self.rows.maxlen:
+            indices, inputs, outputs = zip(*self.rows)
+            weights = coefficients(indices, step, self.steps, self.degree)
+            raw = project(outputs, weights)
+            estimate = head(model, project(inputs, weights), timesteps, context, latent.shape)
+            ref = output.float()
+            scale = ref.norm().clamp_min(1e-9)
+            scores = torch.stack([(v.float() - ref).norm() / scale for v in (raw, estimate, outputs[-1])])
+            if not torch.isfinite(scores).all().item():
+                raise ValueError("non-finite teacher error")
+            logging.info("Blackwell teacher step=%d output=%.7f hidden=%.7f hold=%.7f", step, *scores.tolist())
+        if step + 1 < self.steps:
+            self.rows.append((step, hidden.clone(), output.detach().clone()))
+            self.peak = max(self.peak, len(self.rows) * (hidden.nbytes + output.nbytes))
+        else:
+            self.rows.clear()
+        return output
+
     def __call__(self, apply, args):
         from comfy.patcher_extension import WrappersMP, get_all_wrappers
 
@@ -85,6 +119,8 @@ class Forecast:
 
         def diffusion(executor, latent, timesteps, context, *rest, **kwargs):
             model = executor.class_obj
+            if self.mode == "teacher":
+                return self.diagnose(executor, step, latent, timesteps, context, rest, kwargs)
             if len(self.rows) == self.rows.maxlen and step in self.targets:
                 indices, features = zip(*self.rows)
                 coeffs = coefficients(indices, step, self.steps, self.degree)
@@ -131,7 +167,7 @@ class Forecast:
 
 
 def spectrum_sampler(mode, degree):
-    if mode not in ("output", "hidden") or degree not in (6, 8):
+    if mode not in ("output", "hidden", "teacher") or degree not in (6, 8):
         raise ValueError("invalid spectrum setting")
 
     def sample(executor, model_wrap, sigmas, extra_args, *args, **kwargs):
