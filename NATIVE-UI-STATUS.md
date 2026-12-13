@@ -1,5 +1,18 @@
 # Blackwell Native UI · experimental
 
+## Pause checkpoint · 2026-12-13 09:00 BRT
+
+The goal is paused. Resume from d699296db on experimental/native-ui-rust. The debug native and compatibility executables were built with the locked dependencies. The synchronized editor passed 17 Rust tests, Clippy, both synthetic V5 conversions and eight CPU PNG submissions. The two V5 fixtures preserved all unedited inputs with CFG 4.125 and seed 9223372036854775825. The probe checked rendered pixels and embedded workflow and prompt data. It did not execute Anima. See NATIVE-UI-BENCHMARKS.md for scope.
+
+### P0 when resumed
+
+1. From native-ui build both executables with `cargo build --release --locked --features compat -j 1`. Run the release tests. Keep this separate from controlled GPU timings.
+2. Use the Rust client with the full synthetic Anima workflow, including both refinements and final 3328 × 4864 PNG. Verify actual history, saved metadata, region counts and pixels. Test frontend 1.61.17 → Rust → frontend and compare the submitted graph with the original.
+3. Extend unsupported widgets, wiring and visual fidelity. Preserve the original frontend and its JavaScript extensions via fallback. No privileged extension bridge.
+4. Compare Brave, WebView2 and native at matched DPI, preview policy, workflow and backend. Record private and tree RAM, CPU, VRAM, responsiveness, latency percentiles and generation impact. The earlier WebView2 attempt was incomplete. The 256 headless CPU outputs cannot establish window performance.
+5. Verify and extend on-demand painting, culling, bounded textures and preview backpressure under load. Preserve terminal events and finals. Evaluate local backend ownership and profile controls. Track remaining gaps in NATIVE-UI-COMPATIBILITY.md.
+
+
 Branch experimental/native-ui-rust. The Python installation and original frontend are unchanged. The native executable is a working client under development. The optional compatibility executable hosts the original frontend in WebView2.
 
 ## Build and run on Windows
