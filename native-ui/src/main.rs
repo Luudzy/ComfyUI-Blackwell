@@ -2,6 +2,7 @@ mod app;
 mod client;
 mod convert;
 mod sampling;
+mod widget;
 mod workflow;
 use client::{Command, Event};
 use eframe::egui;
@@ -15,6 +16,7 @@ async fn probe(
     cancel: bool,
     export: Option<PathBuf>,
     repeat: usize,
+    mut edits: Vec<(String, String, serde_json::Value)>,
 ) -> Result<()> {
     let mut channel = client::start(port, None)?;
     let mut completed = false;
@@ -51,6 +53,20 @@ async fn probe(
                             .and_then(serde_json::Value::as_object)
                             .map_or(0, |n| n.len())
                     );
+                }
+                if !edits.is_empty() {
+                    let graph = doc.graph()?;
+                    for (id, name, new) in edits.drain(..) {
+                        let i = graph
+                            .nodes
+                            .iter()
+                            .position(|n| n.id == id)
+                            .ok_or("Unknown node")?;
+                        widget::Field::bind(doc, &v, &id, &name, i)
+                            .ok_or("Unsupported widget")?
+                            .change(new)?
+                            .apply(doc, true);
+                    }
                 }
                 if let Some(steps) = sampling::Steps::detect(doc) {
                     let [k, f, e] = steps.before;
@@ -146,6 +162,7 @@ fn main() -> Result<()> {
     let mut cancel = false;
     let mut export = None;
     let mut repeat = 1usize;
+    let mut edits = Vec::new();
     while let Some(a) = args.next() {
         match a.to_str() {
             Some("--port") => {
@@ -164,6 +181,14 @@ fn main() -> Result<()> {
             Some("--enqueue") => submit = true,
             Some("--smoke") => smoke = true,
             Some("--cancel") => cancel = true,
+            Some("--set-input") => {
+                let mut arg = || {
+                    args.next()
+                        .and_then(|s| s.into_string().ok())
+                        .ok_or("Expected ID NAME JSON")
+                };
+                edits.push((arg()?, arg()?, serde_json::from_str(&arg()?)?));
+            }
             Some("--repeat") => {
                 repeat = args
                     .next()
@@ -188,6 +213,9 @@ fn main() -> Result<()> {
                 );
             }
         }
+    }
+    if !edits.is_empty() && (!check || file.is_none() || bench.is_some()) {
+        return Err("--set-input requires --probe --workflow".into());
     }
     if export.is_some() && (!check || file.is_none() || submit || bench.is_some()) {
         return Err("--export-api requires --probe --workflow without --enqueue or --bench".into());
@@ -218,7 +246,7 @@ fn main() -> Result<()> {
         return rt.block_on(async {
             tokio::time::timeout(
                 Duration::from_secs(480),
-                probe(port, &mut doc, submit, cancel, export, repeat),
+                probe(port, &mut doc, submit, cancel, export, repeat, edits),
             )
             .await?
         });

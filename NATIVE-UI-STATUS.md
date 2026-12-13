@@ -53,3 +53,15 @@ Eleven tests passed along with Clippy, four transport fault/burst cases and 256 
 Open an API graph or a supported fixed-seed workflow. When the inspector identifies one KSampler, its VAEDecode, a FaceDetailer using face_yolov8m.pt and a second FaceDetailer using eye_yolov8s.pt in this order, it offers Reference 30/24/16 and Daily E3 20/16/10. Each click edits the three step counts together. Undo restores the previous counts. Saving a copy or exporting an API document still requires a new filename. Changing steps does not select the QUALITY or BALANCED runtime, change a seed, alter detector thresholds or enable caching.
 
 The resolver uses the image and detector links and returns no preset for unsupported or ambiguous chains. Mixed UI and API documents must have matching steps and known fixed widget layouts. The two synthetic V5 probes confirmed detection. Fourteen Rust tests passed, including group reversal and synchronization of the UI and API representations. Visual button testing and a full V5 run from this client remain open.
+
+## Synchronized widget edits · 2026-12-13
+
+Open a supported UI JSON or PNG and select a node. The inspector now updates the frontend widget and its scalar API input together. A single undo restores both. Original UI marks fields without a safe binding. Full-width integer seeds use decimal text. Lists, ranges and types follow the local node catalog. A format switch in Save Image Advanced still requires the original UI.
+
+For a dry run against the local catalog use a new destination and replace the example ID with the desired KSampler. The file passed to --workflow stays unchanged.
+
+```powershell
+.\target\debug\blackwell-native.exe --probe --port 8188 --workflow input.json --set-input 7 steps 20 --export-api edited-copy.json
+```
+
+Each --set-input takes an ID, an input name and a JSON literal. --enqueue submits to the server only when explicitly requested.

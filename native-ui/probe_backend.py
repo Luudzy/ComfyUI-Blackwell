@@ -120,8 +120,17 @@ def verify_fixture(exe, base, port, fixture):
     if compiled != api:
         raise ValueError(f"Changed benchmark nodes {[k for k, v in api.items() if compiled.get(k) != v]}")
     print(f"Equal synthetic benchmark graph, {len(api)} nodes, reversed node order, no generation")
-    src.unlink()
     dst.unlink()
+    k = next((k for k, n in api.items() if n["class_type"] == "KSampler"), None)
+    if k is not None:
+        edit = [exe, "--port", str(port), "--workflow", src, "--probe", "--export-api", dst,
+                "--set-input", k, "seed", str(2**63 + 17), "--set-input", k, "cfg", "4.125"]
+        subprocess.run(edit, capture_output=True, timeout=40, check=True)
+        api[k]["inputs"].update(seed=2**63 + 17, cfg=4.125)
+        assert json.loads(dst.read_bytes()) == api
+        dst.unlink()
+        print("Verified seed > 2^63 and CFG edits on synthetic benchmark")
+    src.unlink()
 
 
 def soak_client(exe, base, port, graph):
@@ -279,7 +288,12 @@ def check(backend, exe, idle=False, extensions=False, cancellation=False, fixtur
                         graph["save"]["inputs"]["format.compression_level"] = 1
                     path = base / f"advanced{i}.json"
                     path.write_text(json.dumps(ui))
-                res = subprocess.run([exe, "--port", str(port), "--workflow", path, "--probe", "--enqueue"],
+                edits = []
+                if i in (2, 3, 7):
+                    color = 0x13579A + i
+                    edits = ["--set-input", "first", "color", str(color)]
+                    ui["nodes"][2]["widgets_values"][3] = graph["first"]["inputs"]["color"] = color
+                res = subprocess.run([exe, "--port", str(port), "--workflow", path, "--probe", "--enqueue", *edits],
                                      capture_output=True, text=True, timeout=40)
                 print(res.stdout, flush=True)
                 if res.returncode or "success=true" not in res.stdout or "result=384x256" not in res.stdout or "queue=" not in res.stdout:
@@ -292,6 +306,9 @@ def check(backend, exe, idle=False, extensions=False, cancellation=False, fixtur
                     if i >= 2:
                         assert json.loads(im.info["workflow"]) == ui
                     im.load()
+                    if i >= 2:
+                        assert im.convert("RGB").getpixel((0, 0)) == tuple(graph["first"]["inputs"]["color"].to_bytes(3, "big"))
+            print("Verified synchronized edits from UI and PNG, metadata and rendered pixels")
             if parallel_png:
                 lines = (base / "backend.log").read_text(errors="replace")
                 if lines.count("Blackwell PNG stripes=4 size=384x256") != 2 or "Blackwell PNG fallback" in lines:

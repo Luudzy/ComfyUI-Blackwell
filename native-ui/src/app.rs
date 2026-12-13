@@ -66,7 +66,8 @@ pub fn synthetic(n: usize) -> Result<Document> {
 #[derive(Clone)]
 enum Edit {
     Move(usize, [f32; 2], [f32; 2]),
-    Input(String, String, Value, Value),
+    Link(String, String, Value, Value),
+    Widget(crate::widget::Change),
     Schedule(crate::sampling::Steps, [u64; 3]),
 }
 pub struct App {
@@ -300,7 +301,8 @@ impl App {
                 Edit::Schedule(steps, values) => {
                     steps.apply(&mut self.doc, if forward { *values } else { steps.before })
                 }
-                Edit::Input(id, k, a, b) => {
+                Edit::Widget(change) => change.apply(&mut self.doc, forward),
+                Edit::Link(id, k, a, b) => {
                     self.doc.prompt.as_mut().unwrap()[id]["inputs"][k] =
                         if forward { b } else { a }.clone();
                     if a.is_array() || b.is_array() {
@@ -571,13 +573,12 @@ impl App {
                                 _ => {}
                             }
                         }
-                        if self.doc.workflow.is_none()
-                            && let Some(prompt) = &self.doc.prompt
-                        {
+                        if let Some(prompt) = &self.doc.prompt {
                             for (k, v) in
                                 prompt[&node.id]["inputs"].as_object().into_iter().flatten()
                             {
-                                if let Some([source, port]) = v.as_array().map(Vec::as_slice)
+                                if self.doc.workflow.is_none()
+                                    && let Some([source, port]) = v.as_array().map(Vec::as_slice)
                                     && port.is_u64()
                                     && self.graph.edges.iter().any(|e| e.to == i && &e.slot == k)
                                 {
@@ -607,7 +608,7 @@ impl App {
                                             }
                                         });
                                     if next != *v {
-                                        changes.push(Edit::Input(
+                                        changes.push(Edit::Link(
                                             node.id.clone(),
                                             k.clone(),
                                             v.clone(),
@@ -616,57 +617,20 @@ impl App {
                                     }
                                     continue;
                                 }
-                                if !v.is_string() && !v.is_boolean() && !v.is_number() {
-                                    continue;
-                                }
-                                let spec = &self.catalog[&node.kind]["input"];
-                                let desc =
-                                    spec["required"].get(k).or_else(|| spec["optional"].get(k));
-                                ui.weak(k);
-                                let mut next = v.clone();
-                                if let Some(opts) =
-                                    desc.and_then(|d| d.get(0)).and_then(Value::as_array)
-                                {
-                                    egui::ComboBox::from_id_salt((&node.id, k))
-                                        .width(ui.available_width())
-                                        .selected_text(v.as_str().unwrap_or("Select"))
-                                        .show_ui(ui, |ui| {
-                                            for val in opts {
-                                                ui.selectable_value(
-                                                    &mut next,
-                                                    val.clone(),
-                                                    val.as_str().unwrap_or(""),
-                                                );
-                                            }
-                                        });
-                                } else if let Value::String(s) = &mut next {
-                                    ui.add(
-                                        egui::TextEdit::multiline(s)
-                                            .desired_rows(2)
-                                            .desired_width(f32::INFINITY),
-                                    );
-                                } else if let Value::Bool(b) = &mut next {
-                                    ui.checkbox(b, "Enabled");
-                                } else if let Some(mut n) = v.as_i64() {
-                                    if ui.add(egui::DragValue::new(&mut n)).changed() {
-                                        next = json!(n)
+                                if let Some(field) = crate::widget::Field::bind(
+                                    &self.doc,
+                                    &self.catalog,
+                                    &node.id,
+                                    k,
+                                    i,
+                                ) {
+                                    match ui.push_id((&node.id, k), |ui| field.show(ui)).inner {
+                                        Ok(Some(change)) => changes.push(Edit::Widget(change)),
+                                        Err(e) => self.error = Some(e.to_string()),
+                                        _ => {}
                                     }
-                                } else if let Some(mut n) = v.as_u64() {
-                                    if ui.add(egui::DragValue::new(&mut n)).changed() {
-                                        next = json!(n)
-                                    }
-                                } else if let Some(mut n) = v.as_f64()
-                                    && ui.add(egui::DragValue::new(&mut n).speed(0.01)).changed()
-                                {
-                                    next = json!(n)
-                                }
-                                if &next != v {
-                                    changes.push(Edit::Input(
-                                        node.id.clone(),
-                                        k.clone(),
-                                        v.clone(),
-                                        next,
-                                    ))
+                                } else if v.is_boolean() || v.is_number() || v.is_string() {
+                                    ui.weak(format!("{k} · original UI"));
                                 }
                             }
                         }

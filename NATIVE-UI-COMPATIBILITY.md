@@ -10,7 +10,7 @@ Reference environment uses ComfyUI 0.48.0 and frontend 1.61.17. Implemented mean
 | Conditioning | Partial | Paired ControlNetApplyAdvanced and InpaintModelConditioning output slots checked. Static CLIP widget text checked against the prompt where available. Custom dynamic text semantics still need original UI |
 | UI-only workflow execution | Partial | Converted the bundled ten-node graph against the real catalog. Six UI and embedded PNG submissions passed, including both SaveImageAdvanced PNG widget layouts |
 | API link changes | Partial | Inspector offers existing typed outputs, rejects downstream cycles and list outputs, records undo. New nodes and freehand wiring remain pending |
-| Pan, zoom, selection, drag, scalar widgets, undo, redo, shortcuts, file drop | Partial | API scalar edits and layout edits have separate histories per open document |
+| Pan, zoom, selection, drag, scalar widgets, undo, redo, shortcuts, file drop | Partial | Undo and redo for layout, API and supported UI/PNG scalar edits. Unknown widget layouts, linked inputs, changing seeds and active wildcards require the original UI |
 | Search and dynamic node schema | Partial | /object_info catalog and input metadata. No arbitrary JS widgets |
 | Groups, subgraphs, reroutes, notes, model and extension management, mask editor | Compatible via fallback | Preserve serialized properties in native mode |
 | Queue cancellation, reconnect, error recovery | Partial | Targeted job ID and history lookup. Real CPU server verified pending and running cancellation, unrelated job preserved. Disconnection verified on a protocol fixture only |

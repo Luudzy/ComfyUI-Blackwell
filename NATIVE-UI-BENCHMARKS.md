@@ -50,3 +50,7 @@ The order was RGBA, RGB, RGB, RGBA. Both variants used the same transport. In th
 | Direct RGB | 126 | 68.043 | 79.402 | 97.250 | 6.64 | 9.96 | 8.59 | 22.01 |
 
 [Raw samples](native-ui/benchmarks/soak01.json). Use the backend venv with OMP_NUM_THREADS and MKL_NUM_THREADS set to 2, then run `probe_backend.py <backend> --soak` from native-ui. An external graphics workload was active. These short runs cannot demonstrate long-term stability, renderer efficiency, GPU generation performance or superiority to other frontends. The image tests compare exact display pixels to the previous path for RGB, RGBA and grayscale with and without downsampling. A simulated burst of 500 progress notifications and 501 preview images delivered the latest differently sized preview, then the actual result and one completion.
+
+## Editing test · 2026-12-13
+
+17 Rust tests passed with the compatibility feature, including paired undo/redo, exact u64 and invalid value rejection. With ComfyUI on CPU, the 8-job loop changed a color in one visual graph and two reloaded PNGs. Each result preserved the expected workflow, extension payload, API graph, reroute and actual pixel color. Both 18/20-node synthetic V5 fixtures exported the expected graph after a CFG change and seed 9223372036854775825. No model was loaded for those two checks. Pending and running cancellation, disconnect, burst and error probes passed. These checks use the shared edit implementation without simulating pointer input.
