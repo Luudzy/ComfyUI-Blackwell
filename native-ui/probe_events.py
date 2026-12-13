@@ -60,12 +60,23 @@ async def case(path, mode):
         if mode == "error":
             await ws.send_json({"type": "execution_error", "data": {"node_id": 4, "prompt_id": key}})
             return
-        await ws.send_bytes(struct.pack(">II", 1, 2)+png)
+        if mode == "burst":
+            for _ in range(500):
+                await ws.send_bytes(struct.pack(">II", 1, 2)+png)
+            last = io.BytesIO()
+            Image.new("RGB", (23, 11), "#716045").save(last, format="PNG")
+            meta = json.dumps({"prompt_id": key}).encode()
+            await ws.send_bytes(struct.pack(">II", 4, len(meta))+meta+last.getvalue())
+        else:
+            await ws.send_bytes(struct.pack(">II", 1, 2)+png)
         await asyncio.sleep(0.35)
         await ws.send_json({"type": "executing", "data": {"node": None, "prompt_id": "not-the-current-job"}})
         state["history"][key] = {"status": {"completed": True, "status_str": "success"},
                                  "outputs": {"save": {"images": [{"filename": "output.png", "type": "output", "subfolder": ""}]}}}
-        await ws.close()
+        if mode == "burst":
+            await ws.send_json({"type": "executing", "data": {"node": None, "prompt_id": key}})
+        else:
+            await ws.close()
 
     @routes.post("/prompt")
     async def submit(request):
@@ -100,6 +111,9 @@ async def case(path, mode):
             assert client.returncode == 0 and b"preview=16x9" in out and b"result=16x9" in out, (out, err)
             assert len(state["sockets"]) == 2 and len(set(state["sockets"])) == 1
             assert b"success=true" in out and b"retry=1" in out
+        elif mode == "burst":
+            assert client.returncode == 0 and b"preview=23x11" in out and b"result=16x9" in out, (out, err)
+            assert out.count(b"preview=") < 10 and out.count(b"success=true") == 1
         elif mode == "cancel":
             assert client.returncode == 0 and b"cancel=acknowledged" in out and b"success=false" in out, (out, err)
             assert state["cancelled"] == state["jobs"]
@@ -116,7 +130,7 @@ async def main():
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "prompt.json"
         path.write_text(json.dumps({"save": {"class_type": "SaveImage", "inputs": {}}}))
-        for mode in ("disconnect", "cancel", "error"):
+        for mode in ("disconnect", "cancel", "error", "burst"):
             await case(path, mode)
 
 

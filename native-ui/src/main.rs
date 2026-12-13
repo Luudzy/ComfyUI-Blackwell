@@ -13,12 +13,22 @@ async fn probe(
     submit: bool,
     cancel: bool,
     export: Option<PathBuf>,
+    repeat: usize,
 ) -> Result<()> {
     let mut channel = client::start(port, None)?;
     let mut completed = false;
     let mut queued = false;
     let mut retries = 0;
     let mut acknowledged = false;
+    let mut submitted = 0;
+    let mut started = std::time::Instant::now();
+    let queue = |channel: &client::Channel, doc: &Document| -> Result<()> {
+        let id = uuid::Uuid::new_v4().to_string();
+        channel
+            .commands
+            .try_send(Command::Queue(doc.payload(&channel.id, &id)?))?;
+        Ok(())
+    };
     loop {
         let e = tokio::select! {
             event=channel.events.recv()=>match event{Some(e)=>e,None=>break},
@@ -63,10 +73,9 @@ async fn probe(
                 );
             }
             Event::Online(true) if submit && !queued => {
-                let id = uuid::Uuid::new_v4().to_string();
-                channel
-                    .commands
-                    .try_send(Command::Queue(doc.payload(&channel.id, &id)?))?;
+                started = std::time::Instant::now();
+                queue(&channel, doc)?;
+                submitted += 1;
                 queued = true;
             }
             Event::Submitted(id) => {
@@ -77,8 +86,14 @@ async fn probe(
             }
             Event::History(rows) => {
                 println!("history={}", rows.len());
-                if !submit || completed {
+                if !submit || (completed && submitted == repeat) {
                     return Ok(());
+                }
+                if completed {
+                    completed = false;
+                    started = std::time::Instant::now();
+                    queue(&channel, doc)?;
+                    submitted += 1;
                 }
             }
             Event::Pending(n) => println!("queue={n}"),
@@ -96,7 +111,12 @@ async fn probe(
                 }
                 completed = true;
             }
-            Event::Image(img) => println!("result={}x{}", img.width(), img.height()),
+            Event::Image(img) => println!(
+                "result={}x{} ready_us={}",
+                img.width(),
+                img.height(),
+                started.elapsed().as_micros()
+            ),
             Event::Notice(s) if cancel && s == "Cancellation requested" => {
                 acknowledged = true;
                 println!("cancel=acknowledged");
@@ -120,6 +140,7 @@ fn main() -> Result<()> {
     let mut bench = None;
     let mut cancel = false;
     let mut export = None;
+    let mut repeat = 1usize;
     while let Some(a) = args.next() {
         match a.to_str() {
             Some("--port") => {
@@ -138,6 +159,14 @@ fn main() -> Result<()> {
             Some("--enqueue") => submit = true,
             Some("--smoke") => smoke = true,
             Some("--cancel") => cancel = true,
+            Some("--repeat") => {
+                repeat = args
+                    .next()
+                    .ok_or("missing count")?
+                    .to_str()
+                    .ok_or("count")?
+                    .parse()?
+            }
             Some("--bench") => {
                 bench = Some(
                     args.next()
@@ -157,6 +186,11 @@ fn main() -> Result<()> {
     }
     if export.is_some() && (!check || file.is_none() || submit || bench.is_some()) {
         return Err("--export-api requires --probe --workflow without --enqueue or --bench".into());
+    }
+    if repeat != 1 && (!submit || cancel || !(2..=128).contains(&repeat) || bench.is_some()) {
+        return Err(
+            "--repeat requires --probe --enqueue, 2 to 128 jobs and no cancellation".into(),
+        );
     }
     if cancel && !submit {
         return Err("--cancel only targets a new --enqueue job".into());
@@ -179,7 +213,7 @@ fn main() -> Result<()> {
         return rt.block_on(async {
             tokio::time::timeout(
                 Duration::from_secs(480),
-                probe(port, &mut doc, submit, cancel, export),
+                probe(port, &mut doc, submit, cancel, export, repeat),
             )
             .await?
         });

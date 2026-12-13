@@ -2,6 +2,8 @@
 import argparse
 import json
 import os
+import math
+import re
 from pathlib import Path
 import socket
 import subprocess
@@ -119,7 +121,59 @@ def verify_fixture(exe, base, port, fixture):
     dst.unlink()
 
 
-def check(backend, exe, idle=False, extensions=False, cancellation=False, fixtures=(), parallel_png=False):
+def soak_client(exe, base, port, graph):
+    count = 64
+    graph["first"]["inputs"].update(width=1024, height=768)
+    path = base / "soak.json"
+    path.write_text(json.dumps(graph))
+    samples = []
+    start = time.perf_counter()
+    with (base / "soak.log").open("wb") as log:
+        client = psutil.Popen([exe, "--port", str(port), "--workflow", path, "--probe", "--enqueue",
+                               "--repeat", str(count)], stdout=log, stderr=subprocess.STDOUT)
+        try:
+            while client.poll() is None:
+                now = time.perf_counter() - start
+                if now > 180 or psutil.virtual_memory().available < 3 << 30:
+                    raise RuntimeError("soak limit")
+                try:
+                    mem = client.memory_full_info()
+                    cpu = client.cpu_times()
+                    samples.append([round(now, 4), mem.private, mem.uss, mem.rss, round(cpu.user + cpu.system, 5)])
+                except psutil.NoSuchProcess:
+                    break
+                time.sleep(0.05)
+            client.wait(timeout=3)
+        finally:
+            if client.poll() is None:
+                client.terminate()
+                client.wait(timeout=5)
+    elapsed = time.perf_counter() - start
+    output = (base / "soak.log").read_text(errors="replace")
+    sent = re.findall(r"submitted=(\S+)", output)
+    done = re.findall(r"completed=(\S+) success=true", output)
+    times = list(map(int, re.findall(r"result=1024x768 ready_us=(\d+)", output)))
+    if client.returncode or not (len(sent) == len(set(sent)) == len(times) == count and sent == done):
+        raise RuntimeError(output[-500:])
+    files = list((base / "output").glob("*.png"))
+    if len(files) != count or len(samples) < 10:
+        raise RuntimeError("missing files or process samples")
+    for file in files:
+        with Image.open(file) as im:
+            if im.size != (1024, 768) or json.loads(im.info["prompt"]) != graph:
+                raise ValueError("invalid saved image")
+            im.verify()
+    steady = sorted(times[1:])
+    print(json.dumps(dict(client="debug, headless", backend="CPU cache-none", jobs=count, size=[1024, 768],
+                          elapsed_s=round(elapsed, 3), ready_us=times, first_us=times[0],
+                          warm_us={p: steady[math.ceil(len(steady)*p/100)-1] for p in (50, 95, 99)},
+                          sample_keys=["elapsed_s", "private_bytes", "uss_bytes", "rss_bytes", "cpu_s"],
+                          peak_private=max(row[1] for row in samples), peak_uss=max(row[2] for row in samples),
+                          peak_rss=max(row[3] for row in samples), last_cpu_s=samples[-1][-1],
+                          samples=samples), indent=2))
+
+
+def check(backend, exe, idle=False, extensions=False, cancellation=False, fixtures=(), parallel_png=False, soak=False):
     with socket.socket() as test:
         test.bind(("127.0.0.1", 0))
         port = test.getsockname()[1]
@@ -171,6 +225,9 @@ def check(backend, exe, idle=False, extensions=False, cancellation=False, fixtur
                     time.sleep(0.5)
             else:
                 raise TimeoutError("No local server")
+            if soak:
+                soak_client(exe, base, port, graph)
+                return
             if extensions:
                 with urlopen(f"http://127.0.0.1:{port}/object_info", timeout=12) as response:
                     catalog = json.load(response)
@@ -259,5 +316,6 @@ if __name__ == "__main__":
     parser.add_argument("--cancellation", action="store_true")
     parser.add_argument("--fixture", type=Path, action="append", default=[])
     parser.add_argument("--parallel-png", action="store_true")
+    parser.add_argument("--soak", action="store_true")
     args = parser.parse_args()
-    check(args.backend.resolve(), args.exe.resolve(), args.idle, args.extensions, args.cancellation, args.fixture, args.parallel_png)
+    check(args.backend.resolve(), args.exe.resolve(), args.idle, args.extensions, args.cancellation, args.fixture, args.parallel_png, args.soak)

@@ -225,7 +225,7 @@ impl App {
             Err(e) => self.error = Some(e.to_string()),
         }
     }
-    fn put_image(&mut self, ctx: &egui::Context, img: egui::ColorImage, preview: bool) {
+    fn put_image(&mut self, ctx: &egui::Context, img: impl Into<egui::ImageData>, preview: bool) {
         if let Some(handle) = &mut self.texture {
             handle.set(img, egui::TextureOptions::LINEAR)
         } else {
@@ -233,7 +233,7 @@ impl App {
         }
         self.is_preview = preview;
     }
-    fn events(&mut self, ctx: &egui::Context) {
+    fn events(&mut self, ctx: &egui::Context, minimized: bool) {
         while let Ok(e) = self.net.events.try_recv() {
             match e {
                 Event::Online(b) => {
@@ -280,10 +280,11 @@ impl App {
         if self.net.preview.has_changed().unwrap_or(false) {
             let preview = self.net.preview.borrow_and_update().clone();
             if self.previews
+                && !minimized
                 && let Some((id, img)) = preview
                 && self.active.as_ref() == Some(&id)
             {
-                self.put_image(ctx, (*img).clone(), true);
+                self.put_image(ctx, img, true);
             }
         }
     }
@@ -913,7 +914,7 @@ impl eframe::App for App {
         if minimized && self.is_preview {
             self.texture = None;
         }
-        self.events(ctx);
+        self.events(ctx, minimized);
         if let Some(f) = ctx.input(|i| i.raw.dropped_files.first().and_then(|f| f.path.clone())) {
             self.load(&f)
         }

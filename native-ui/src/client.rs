@@ -6,7 +6,10 @@ use serde_json::Value;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::{sync::Arc, time::Duration};
 use tokio::sync::{mpsc, watch};
-use tokio_tungstenite::{connect_async, tungstenite::Message};
+use tokio_tungstenite::{
+    connect_async,
+    tungstenite::{Bytes, Message},
+};
 
 pub enum Command {
     Queue(Value),
@@ -46,7 +49,7 @@ struct Backend {
     events: mpsc::Sender<Event>,
     commands: mpsc::Receiver<Command>,
     progress: watch::Sender<(String, u64, u64)>,
-    raw: watch::Sender<Option<(String, Arc<[u8]>)>>,
+    raw: watch::Sender<Option<(String, Bytes)>>,
     ctx: Option<egui::Context>,
     active: Option<String>,
 }
@@ -64,7 +67,7 @@ pub fn start(port: u16, ctx: Option<egui::Context>) -> Result<Channel> {
     let (tx, events) = mpsc::channel(64);
     let (commands, rx) = mpsc::channel(4);
     let (p, progress) = watch::channel((String::new(), 0, 0));
-    let (raw, mut source) = watch::channel::<Option<(String, Arc<[u8]>)>>(None);
+    let (raw, mut source) = watch::channel::<Option<(String, Bytes)>>(None);
     let (frame, preview) = watch::channel(None);
     let id = uuid::Uuid::new_v4().to_string();
     let live = Arc::new(AtomicBool::new(true));
@@ -80,14 +83,25 @@ pub fn start(port: u16, ctx: Option<egui::Context>) -> Result<Channel> {
         ctx: ctx.clone(),
         active: None,
     };
+    let show = live.clone();
     tokio::spawn(async move {
+        let mut next = tokio::time::Instant::now();
         while source.changed().await.is_ok() {
+            if source.borrow().is_some() {
+                tokio::time::sleep_until(next).await;
+            }
             let Some((key, data)) = source.borrow_and_update().clone() else {
                 frame.send_replace(None);
                 continue;
             };
+            if !show.load(Ordering::Relaxed) {
+                frame.send_replace(None);
+                continue;
+            }
+            next = tokio::time::Instant::now() + Duration::from_millis(125);
             if let Ok(Ok(img)) = tokio::task::spawn_blocking(move || decode(data, 640)).await
-                && !source.has_changed().unwrap_or(true)
+                && show.load(Ordering::Relaxed)
+                && source.borrow().as_ref().is_some_and(|(id, _)| id == &key)
             {
                 frame.send_replace(Some((key, Arc::new(img))));
                 wake(&ctx);
@@ -133,13 +147,17 @@ fn decode(data: impl AsRef<[u8]>, max: u32) -> Result<egui::ColorImage> {
     r.limits(limits);
     let img = r.decode()?;
     let thumb = if img.width().max(img.height()) <= max {
-        img.into_rgba8()
+        img
     } else {
-        img.thumbnail(max, max).into_rgba8()
+        img.thumbnail(max, max)
     };
+    let size = [thumb.width() as usize, thumb.height() as usize];
+    if let Some(rgb) = thumb.as_rgb8() {
+        return Ok(egui::ColorImage::from_rgb(size, rgb.as_raw()));
+    }
     Ok(egui::ColorImage::from_rgba_unmultiplied(
-        [thumb.width() as usize, thumb.height() as usize],
-        thumb.as_raw(),
+        size,
+        thumb.into_rgba8().as_raw(),
     ))
 }
 fn preview_bytes<'a>(data: &'a [u8], id: &str) -> Option<&'a [u8]> {
@@ -258,6 +276,7 @@ impl Backend {
                 if reply["prompt_id"] != id {
                     return Err("Unexpected job ID".into());
                 }
+                self.progress.send_replace((String::new(), 0, 0));
                 self.active = Some(id.clone());
                 self.emit(Event::Submitted(id)).await;
             }
@@ -320,7 +339,7 @@ impl Backend {
                     Message::Close(_)=>return Err("WebSocket closed".into()),
                     Message::Binary(b)=>{
                         if self.live.load(Ordering::Relaxed) && let Some(id)=&self.active && let Some(data)=preview_bytes(&b,id){
-                            self.raw.send_replace(Some((id.clone(),Arc::from(data))));
+                            self.raw.send_replace(Some((id.clone(),b.slice(b.len()-data.len()..))));
                         }
                     }
                     Message::Text(t)=>{
@@ -336,7 +355,7 @@ impl Backend {
                             "executing" if d["node"].is_null()=>self.reconcile().await?,
                             "executing"|"progress"=>{
                                 self.progress.send_replace((d["node"].as_str().unwrap_or("").into(),d["value"].as_u64().unwrap_or(0),d["max"].as_u64().unwrap_or(0)));
-                                wake(&self.ctx);
+                                if let Some(ctx)=&self.ctx {ctx.request_repaint_after(Duration::from_millis(50));}
                             }
                             "execution_error"|"execution_interrupted"=>{
                                 self.emit(Event::Error(format!("{kind} · {}",d["node_id"]))).await;
@@ -354,6 +373,41 @@ impl Backend {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn decode_preserves_rgb_alpha_and_thumbnails() -> Result<()> {
+        use image::DynamicImage;
+        for image in [
+            DynamicImage::ImageRgb8(image::RgbImage::from_fn(43, 21, |x, y| {
+                image::Rgb([x as u8, y as u8, 190])
+            })),
+            DynamicImage::ImageRgba8(image::RgbaImage::from_fn(43, 21, |x, y| {
+                image::Rgba([110, 225, x as u8, y as u8])
+            })),
+            DynamicImage::ImageLuma8(image::GrayImage::from_fn(43, 21, |x, _| {
+                image::Luma([x as u8])
+            })),
+        ] {
+            let mut buf = std::io::Cursor::new(Vec::new());
+            image.write_to(&mut buf, image::ImageFormat::Png)?;
+            for max in [12, 64] {
+                let expected = if max < 43 {
+                    image.thumbnail(max, max)
+                } else {
+                    image.clone()
+                }
+                .into_rgba8();
+                let rgb = decode(buf.get_ref(), max)?;
+                let old = egui::ColorImage::from_rgba_unmultiplied(
+                    [expected.width() as usize, expected.height() as usize],
+                    expected.as_raw(),
+                );
+                assert_eq!(old.size, rgb.size);
+                assert_eq!(old.pixels, rgb.pixels);
+            }
+        }
+        Ok(())
+    }
+
     #[test]
     fn bounded_binary_protocol() {
         let b = [0, 0, 0, 1, 0, 0, 0, 2, 8];
