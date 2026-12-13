@@ -1,0 +1,25 @@
+# Native UI measurements
+
+## Windows development build · 2026-12-13
+
+Rust 1.99.0, eframe 0.31.1 and wgpu 24.0.5. Start in native-ui and run bench.ps1 after building. The corrected camera path keeps nodes in view throughout. The first attempt allowed the 10-node graph to pan completely away, so it is excluded. The following series used the corrected path before the later compact-label and workflow-navigation changes. [Raw counters](native-ui/benchmarks/pan01.jsonl).
+
+| Nodes | Minimum visible | Private bytes MiB | Working set MiB | CPU ms | Frame intervals p50 / p95 / p99 ms | App update p50 / p95 / p99 ms |
+|---|---:|---:|---:|---:|---|---|
+| 10 | 3 | 366.2 | 293.3 | 1375 | 2.296 / 21.244 / 21.481 | 0.520 / 0.845 / 0.936 |
+| 50 | 6 | 368.5 | 294.3 | 1375 | 2.593 / 21.172 / 21.568 | 0.549 / 0.950 / 1.193 |
+| 100 | 15 | 366.3 | 294.2 | 1469 | 2.573 / 21.239 / 21.504 | 0.631 / 0.963 / 1.076 |
+| 500 | 18 | 368.1 | 296.1 | 1531 | 2.641 / 21.245 / 21.569 | 0.692 / 1.142 / 1.307 |
+| 1000 | 18 | 369.8 | 297.2 | 1484 | 3.456 / 12.041 / 12.455 | 0.752 / 1.181 / 1.317 |
+
+One process per size, 200 forced frames and four discarded for quantiles. Memory is sampled peak for the renderer process, CPU is sampled cumulative process time including startup. These are callback intervals and CPU update time in an automated pan. Neither GPU completion, presentation latency nor human input latency was measured. A hidden-window launch can affect scheduling. A second test opened a complete V5 PNG with 18 nodes. Screenshot capture overhead makes smoke timings unsuitable for ranking.
+
+## Local integration
+
+The isolated CPU server used ComfyUI 0.48.0, frontend 1.61.17 and no intermediate execution cache. A first cached attempt correctly returned history but reused the prior file. The fixture now explicitly requires two fresh files. The default catalog had 710 types and the custom allowlist had 929. Both CPU tests submitted EmptyImage → SaveImage, verified history, received status over WebSocket, displayed result dimensions, reimported the saved PNG and validated both prompt records and decoded dimensions (384 × 256). The deferred V5 integration must separately show actual sampler and Detailer execution.
+
+## Comparison protocol
+
+The first native / WebView2 / Brave session ended early. The second native sample had no process, WebView2 reported a completed local document and exited early, and Brave was never measured. Reject the series. The updated script requests minimized windows and rejects missing or decreasing CPU counters. Run probe_backend.py with the backend path and --idle to obtain process-tree samples against a single isolated CPU server. Check that each window has loaded the same default document. Different user interface states or backends invalidate comparison. No resource advantage has been demonstrated.
+
+Repeat with the same preview settings and one active window, then measure interaction, real generation, event throughput, dedicated and shared GPU memory, idle CPU, private working set, errors and sustained growth. A GPU run must not overlap a game or a heavy compilation.

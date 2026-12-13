@@ -1,0 +1,29 @@
+# Blackwell Native UI · experimental
+
+Branch experimental/native-ui-rust. The Python installation and original frontend are unchanged. The native executable is a working client under development. The optional compatibility executable hosts the original frontend in WebView2.
+
+## Build and run on Windows
+
+From native-ui with the installed MSVC Rust toolchain, use a running local backend. The default port is 8188. Substitute its actual port. Opening a document never queues it. Run submits an API graph. With no document the app starts with a small EmptyImage example.
+
+```powershell
+cargo build --locked --features compat
+cargo test --locked --features compat
+.\target\debug\blackwell-native.exe --port 8188
+.\target\debug\blackwell-compat.exe --port 8188
+```
+
+Use Open or drop JSON or PNG onto the canvas. Click nodes in the sidebar or canvas. Shift toggles multi-selection. Drag empty space to pan, use the wheel to zoom and F to fit. Edit supported API scalar inputs in the inspector. Ctrl+O opens, Ctrl+S exports a new file, Ctrl+Z and Ctrl+Y traverse edits, Ctrl+Enter submits. Copy-only export protects the original document. The original UI link opens the local server in the browser. Open the corresponding workflow there for unsupported features.
+
+## Verification
+
+```powershell
+.\target\debug\blackwell-native.exe --port 8188 --probe
+.\target\debug\blackwell-native.exe --port 8188 --probe --workflow .\synthetic-api.json --enqueue
+& $BackendPython .\probe_backend.py $BackendRepo --extensions
+.\bench.ps1
+```
+
+The enqueue example requires an explicit API fixture. The integration script creates its own. Define BackendPython as the venv Python path and BackendRepo as the ComfyUI checkout path. Use a current Windows PowerShell 7 shell for the measurement helpers. Do not run benchmark helpers during controlled generation.
+
+Five Rust tests passed. Verified real CPU backend queue, history, completed image, PNG replay and node discovery. The actual default graph passed semantic JSON export and import. Embedded API and UI graphs with contradictory encoder IDs are rejected before submission when both paths are resolved. Native graph editing is partial. Real extension widgets, V5 generation from Rust, job cancellation under load, reconnect and original frontend round trips remain open. See [compatibility](NATIVE-UI-COMPATIBILITY.md), [architecture](NATIVE-UI-ARCHITECTURE.md), [measurements](NATIVE-UI-BENCHMARKS.md) and [next milestones](NATIVE-UI-ROADMAP.md).
