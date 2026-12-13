@@ -6,11 +6,22 @@ use eframe::egui;
 use std::{path::PathBuf, time::Duration};
 use workflow::{Document, Result};
 
-async fn probe(port: u16, doc: &Document, submit: bool) -> Result<()> {
+async fn probe(port: u16, doc: &Document, submit: bool, cancel: bool) -> Result<()> {
     let mut channel = client::start(port, None)?;
     let mut completed = false;
     let mut queued = false;
-    while let Some(e) = channel.events.recv().await {
+    let mut retries = 0;
+    let mut acknowledged = false;
+    loop {
+        let e = tokio::select! {
+            event=channel.events.recv()=>match event{Some(e)=>e,None=>break},
+            Ok(())=channel.preview.changed()=>{
+                if let Some((_,img))=&*channel.preview.borrow_and_update(){
+                    println!("preview={}x{}",img.width(),img.height());
+                }
+                continue;
+            }
+        };
         match e {
             Event::Catalog(v) => {
                 let nodes = v.as_object().ok_or("Invalid node metadata")?;
@@ -37,7 +48,12 @@ async fn probe(port: u16, doc: &Document, submit: bool) -> Result<()> {
                     .try_send(Command::Queue(doc.payload(&channel.id, &id)?))?;
                 queued = true;
             }
-            Event::Submitted(id) => println!("submitted={id}"),
+            Event::Submitted(id) => {
+                println!("submitted={id}");
+                if cancel {
+                    channel.commands.try_send(Command::Cancel)?;
+                }
+            }
             Event::History(rows) => {
                 println!("history={}", rows.len());
                 if !submit || completed {
@@ -47,12 +63,28 @@ async fn probe(port: u16, doc: &Document, submit: bool) -> Result<()> {
             Event::Pending(n) => println!("queue={n}"),
             Event::Done(id, ok) => {
                 println!("completed={id} success={ok}");
+                if cancel {
+                    return if acknowledged && !ok {
+                        Ok(())
+                    } else {
+                        Err("Expected targeted cancellation".into())
+                    };
+                }
                 if !ok {
                     return Err("Backend rejected job".into());
                 }
                 completed = true;
             }
             Event::Image(img) => println!("result={}x{}", img.width(), img.height()),
+            Event::Notice(s) if cancel && s == "Cancellation requested" => {
+                acknowledged = true;
+                println!("cancel=acknowledged");
+            }
+            Event::Error(s) if acknowledged && s.starts_with("execution_interrupted") => {}
+            Event::Notice(s) if queued && s.starts_with("Offline") && retries < 2 => {
+                retries += 1;
+                println!("retry={retries}");
+            }
             Event::Error(s) | Event::Notice(s) => return Err(s.into()),
             _ => {}
         }
@@ -65,6 +97,7 @@ fn main() -> Result<()> {
     let (mut port, mut submit, mut check, mut smoke) = (8188u16, false, false, false);
     let mut file = None;
     let mut bench = None;
+    let mut cancel = false;
     while let Some(a) = args.next() {
         match a.to_str() {
             Some("--port") => {
@@ -79,6 +112,7 @@ fn main() -> Result<()> {
             Some("--probe") => check = true,
             Some("--enqueue") => submit = true,
             Some("--smoke") => smoke = true,
+            Some("--cancel") => cancel = true,
             Some("--bench") => {
                 bench = Some(
                     args.next()
@@ -90,11 +124,14 @@ fn main() -> Result<()> {
             }
             _ => {
                 return Err(
-                    "Options: --port N --workflow PATH --probe [--enqueue] --smoke --bench COUNT"
+                    "Options: --port N --workflow PATH --probe [--enqueue [--cancel]] --smoke --bench COUNT"
                         .into(),
                 );
             }
         }
+    }
+    if cancel && !submit {
+        return Err("--cancel only targets a new --enqueue job".into());
     }
     if submit && (!check || file.is_none()) {
         return Err("--enqueue requires --probe --workflow PATH".into());
@@ -112,7 +149,8 @@ fn main() -> Result<()> {
         .build()?;
     if check {
         return rt.block_on(async {
-            tokio::time::timeout(Duration::from_secs(480), probe(port, &doc, submit)).await?
+            tokio::time::timeout(Duration::from_secs(480), probe(port, &doc, submit, cancel))
+                .await?
         });
     }
     let _guard = rt.enter();

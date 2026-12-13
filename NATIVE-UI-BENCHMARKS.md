@@ -23,3 +23,7 @@ The isolated CPU server used ComfyUI 0.48.0, frontend 1.61.17 and no intermediat
 The first native / WebView2 / Brave session ended early. The second native sample had no process, WebView2 reported a completed local document and exited early, and Brave was never measured. Reject the series. The updated script requests minimized windows and rejects missing or decreasing CPU counters. Run probe_backend.py with the backend path and --idle to obtain process-tree samples against a single isolated CPU server. Check that each window has loaded the same default document. Different user interface states or backends invalidate comparison. No resource advantage has been demonstrated.
 
 Repeat with the same preview settings and one active window, then measure interaction, real generation, event throughput, dedicated and shared GPU memory, idle CPU, private working set, errors and sustained growth. A GPU run must not overlap a game or a heavy compilation.
+
+### Additional checks
+
+The Rust suite also tested the repository default workflow with ten nodes and ten links. A dual-record PNG fixture checked that unknown metadata within the workflow survives, and that reversed CLIP roles in the API prompt prevent submission. The loopback fault injector separately verified error delivery, reconnect without duplicate POST, preview/result separation and targeted cancellation. It reports behavior, without latency or throughput claims.
