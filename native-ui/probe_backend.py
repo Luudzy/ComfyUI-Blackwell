@@ -8,13 +8,85 @@ import subprocess
 import sys
 import tempfile
 import time
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 
 from PIL import Image
 import psutil
 
 
-def check(backend, exe, idle=False, extensions=False):
+def verify_cancel(exe, base, port):
+    # An output node with a bounded, interruptible wait exists only in this temporary CPU server.
+    doc = base / "cancel.json"
+    doc.write_text(json.dumps({"delay": {"class_type": "BlackwellProbeDelay", "inputs": {"milliseconds": 3000}}}))
+    args = [exe, "--port", str(port), "--workflow", doc, "--probe", "--enqueue", "--cancel"]
+    first = subprocess.run(args, capture_output=True, text=True, timeout=12)
+    if first.returncode or "cancel=acknowledged" not in first.stdout or "success=false" not in first.stdout:
+        raise RuntimeError(first.stdout + first.stderr)
+    job = first.stdout.split("submitted=")[1].splitlines()[0]
+    with urlopen(f"http://127.0.0.1:{port}/queue", timeout=3) as response:
+        queue = json.load(response)
+    assert not any(j[1] == job for items in queue.values() for j in items)
+    with urlopen(f"http://127.0.0.1:{port}/history/{job}", timeout=3) as response:
+        history = json.load(response)
+    assert not history.get(job, {}).get("status", {}).get("completed", False)
+    print("Live targeted cancellation verified", "running" if job in history else "pending")
+    # Keep an independently identified job running to verify that removing a queued
+    # request cannot interrupt someone else's job.
+    endpoint = f"http://127.0.0.1:{port}"
+    blocker = {"prompt": {"b": {"class_type": "BlackwellProbeDelay", "inputs": {"milliseconds": 2200}}}}
+    req = Request(endpoint + "/prompt", data=json.dumps(blocker).encode(), headers={"Content-Type": "application/json"})
+    with urlopen(req, timeout=3) as response:
+        other = json.load(response)["prompt_id"]
+    for _ in range(50):
+        with urlopen(endpoint + "/queue", timeout=3) as response:
+            if any(j[1] == other for j in json.load(response)["queue_running"]):
+                break
+        time.sleep(0.02)
+    else:
+        raise RuntimeError("Waiting job did not start")
+    second = subprocess.run(args, capture_output=True, text=True, timeout=10)
+    if second.returncode or "cancel=acknowledged" not in second.stdout:
+        raise RuntimeError(second.stdout + second.stderr)
+    pending = second.stdout.split("submitted=")[1].splitlines()[0]
+    with urlopen(endpoint + "/queue", timeout=3) as response:
+        queue = json.load(response)
+    assert any(j[1] == other for j in queue["queue_running"])
+    assert not any(j[1] == pending for items in queue.values() for j in items)
+    for _ in range(100):
+        with urlopen(endpoint + "/history/" + other, timeout=3) as response:
+            done = json.load(response)
+        if other in done:
+            assert done[other]["status"]["completed"]
+            print("Live queued cancellation preserved unrelated running job")
+            break
+        time.sleep(0.05)
+    else:
+        raise RuntimeError("Independent job did not complete")
+
+
+DELAY_NODE = """import time
+import comfy.model_management as mm
+
+class ProbeDelay:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {"milliseconds": ("INT", {"default": 500, "min": 0, "max": 3000})}}
+
+    OUTPUT_NODE = True
+    RETURN_TYPES = ()
+    FUNCTION = "execute"
+
+    def execute(self, milliseconds):
+        for _ in range(min(milliseconds, 3000) // 10):
+            mm.throw_exception_if_processing_interrupted()
+            time.sleep(0.01)
+        return ()
+
+NODE_CLASS_MAPPINGS = {"BlackwellProbeDelay": ProbeDelay}
+"""
+
+
+def check(backend, exe, idle=False, extensions=False, cancellation=False):
     with socket.socket() as test:
         test.bind(("127.0.0.1", 0))
         port = test.getsockname()[1]
@@ -36,6 +108,13 @@ def check(backend, exe, idle=False, extensions=False):
             cmd.extend(["--extra-model-paths-config", str(extra), "--whitelist-custom-nodes",
                         "ANIMA_BOOSTER", "comfyui-impact-pack", "comfyui-impact-subpack",
                         "blackwell_pcache", "blackwell_sage3_exp"])
+        if cancellation:
+            fixture = base / "custom_nodes" / "blackwell_probe_delay"
+            fixture.mkdir()
+            (fixture / "__init__.py").write_text(DELAY_NODE)
+            if "--whitelist-custom-nodes" not in cmd:
+                cmd.append("--whitelist-custom-nodes")
+            cmd.append(fixture.name)
         with (base / "backend.log").open("wb") as log:
             server = psutil.Popen(cmd, cwd=tmp, stdout=log, stderr=subprocess.STDOUT,
                                   env=dict(os.environ, CUDA_VISIBLE_DEVICES="", YOLO_CONFIG_DIR=str(base / "yolo")))
@@ -63,6 +142,8 @@ def check(backend, exe, idle=False, extensions=False):
                                 "-Port", str(port), "-Scratch", str(base), "-Backend", str(backend),
                                 "-Native", str(exe)], timeout=180, check=True)
                 return
+            if cancellation:
+                verify_cancel(exe, base, port)
             default = backend / "default_workflow.json"
             probe = subprocess.run([exe, "--port", str(port), "--workflow", default, "--probe"],
                                    capture_output=True, text=True, timeout=40)
@@ -114,5 +195,6 @@ if __name__ == "__main__":
     parser.add_argument("--exe", type=Path, default=Path("target/debug/blackwell-native.exe"))
     parser.add_argument("--idle", action="store_true")
     parser.add_argument("--extensions", action="store_true")
+    parser.add_argument("--cancellation", action="store_true")
     args = parser.parse_args()
-    check(args.backend.resolve(), args.exe.resolve(), args.idle, args.extensions)
+    check(args.backend.resolve(), args.exe.resolve(), args.idle, args.extensions, args.cancellation)

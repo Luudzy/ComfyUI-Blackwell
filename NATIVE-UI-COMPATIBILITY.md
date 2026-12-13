@@ -13,7 +13,7 @@ Reference environment uses ComfyUI 0.48.0 and frontend 1.61.17. Implemented mean
 | Pan, zoom, selection, drag, scalar widgets, undo, redo, shortcuts, file drop | Partial | API scalar edits and layout edits have separate histories per open document |
 | Search and dynamic node schema | Partial | /object_info catalog and input metadata. No arbitrary JS widgets |
 | Groups, subgraphs, reroutes, notes, model and extension management, mask editor | Compatible via fallback | Preserve serialized properties in native mode |
-| Queue cancellation, reconnect, error recovery | Partial | Targeted job ID and history lookup. Pending/running/disconnected cases need end-to-end tests |
+| Queue cancellation, reconnect, error recovery | Partial | Targeted job ID and history lookup. Real CPU server verified pending and running cancellation, unrelated job preserved. Disconnection verified on a protocol fixture only |
 | Live preview and memory pressure | Partial | Binary types 1 and 4, latest value, explicit texture release. No automatic VRAM policy yet |
 | Anima Booster, Impact Pack, Impact Subpack, FaceDetailer, EyeDetailer | Compatible via fallback | Python executor unchanged. Eye stage uses a FaceDetailer with the eye detector |
 | SaveImageAdvanced, AnimaTeaCache, blackwell_pcache, blackwell_sage3_exp, LoRA and upscale nodes | Partial | API passthrough, native editing and execution require node-specific checks |

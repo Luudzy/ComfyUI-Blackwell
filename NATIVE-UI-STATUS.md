@@ -31,3 +31,7 @@ Eight Rust tests passed. Verified real CPU backend queue, history, completed ima
 ### Transport fault injection
 
 Run probe_events.py in native-ui with the backend venv after building the debug executable. Three scenarios passed on a loopback fixture. A 500-event progress burst followed by a preview, disconnection and reconnection produced a final result with one submission. Cancellation addressed only the newly submitted ID. An execution error after another progress burst reached the client. This test uses simulated protocol endpoints. Real V5 cancellation and recovery still need integration tests.
+
+### Live cancellation
+
+Run `probe_backend.py <backend-path> --cancellation` from native-ui. A temporary CPU-only delay node accepts interruption. The client cancelled its running job, then removed its pending job while an unrelated running prompt completed successfully. Queue, history and four subsequent 384×256 PNG outputs verified normal recovery. This does not test kernel interruption during CUDA work.
