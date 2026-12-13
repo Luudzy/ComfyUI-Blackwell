@@ -21,3 +21,17 @@ The interrupted interactive session left a complete [23-block RRDB run](benchmar
 ## Timing incident
 
 In pilot01 BALANCED 60201, server 62.84 s versus client 83.494 s. The file mtime preceded the client's local PNG copy by 20.68 s. A 21.41 s gap in the client's 1 Hz resource monitor overlaps this interval. No browser participated. The records cannot distinguish event-loop delay, transport, client scheduling or an OS stall. Exclude this pair from speed estimates.
+
+## Daily screen 01 · RTX 5060 · E3
+
+Run paired_v2.py daily01 --daily --profiles BALANCED GUARD_KF HYPERSPEED --seeds 70300 70301 70302 using the audited V5 fixture. Use --source benchmarks/blackwell/v5-reference.json --loras A B with the two local benchmark LoRA filenames on a new checkout. Each profile ran on its own loopback server, one discarded warmup, identical order. This first screen is order-confounded. No holdout or stability claim. [Paired evidence and regional measurements](benchmarks/blackwell/results/v3_daily01.json).
+
+| Profile | 70301 | 70302 | Median | K | VAE decode | Face | Eyes | 4× | Save |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| BALANCED | 36.049 | 36.403 | 36.226 | 13.08 | 0.35 | 11.88 | 4.83 | 3.10 | 2.97 |
+| Guard K + Face | 32.325 | 32.144 | 32.235 | 13.05 | 0.35 | 8.12 | 4.44 | 3.08 | 3.19 |
+| TeaCache K 0.20 Face 0.25 + PNG 1 | 25.977 | 26.169 | 26.073 | 12.40 | 0.35 | 4.83 | 4.52 | 3.11 | 0.85 |
+
+Seconds from POST to terminal execution event, after full PNG save. Client verification and download recorded separately. Stages are WebSocket intervals, with nested sampling inside each Detailer. One face and **two eyes** for every row. Temperature reached 65 °C. Maximum observed device use 7579 MiB. No timing exclusion by the 1 s client/server gate. An instrumented run is tracked separately.
+
+Guard telemetry showed 20 full K evaluations with 14 refusals, and 10 full plus 6 reused Face evaluations for both seeds and warmup. No Eye cache. The TeaCache path also changes compression so the difference cannot be assigned entirely to caching. Visual review at native scale found green eyes in all columns. Guard changed highlight shapes. TeaCache changed the ink contour inside the iris on 70302 and highlights on both seeds. On 70301 its regional eye SSIM fell as low as 0.641 despite 0.984 at quarter scale. No prompt, style, hand or diversity approval from two samples. Compare against 30/24/16 separately.

@@ -14,7 +14,7 @@ from urllib.request import urlopen
 import psutil
 import pynvml as nv
 
-from recover_dm import check_image, require, stages
+from recover_dm import check_image, require, verify_sampling
 from run_ws import run
 from workflow_audit import assign_prompts, NEGATIVE
 
@@ -28,7 +28,12 @@ GUARDED = {"GUARD_K": ("2",), "GUARD_FACE": ("24",), "GUARD_EYE": ("44",), "GUAR
 PROFILES = ("BALANCED", "HYPERSPEED", "QUALITY", "PORTABLE")
 
 
-def workflow(source, profile, loras=None):
+REFERENCE = (30, 24, 16)
+DAILY = (20, 16, 10)
+GRID = ((30, 24, 20, 18, 16, 14, 12, 10, 8), (24, 20, 16, 14, 12, 10, 8), (16, 12, 10, 8, 6))
+
+
+def workflow(source, profile, loras=None, steps=REFERENCE, sampler="euler_ancestral"):
     graph = json.loads(source.read_bytes())
     require(graph["49"]["inputs"]["model_name"] == "One obsession_animaV5turbo.safetensors", "V5 Turbo required")
     for key in ("91", "92"):
@@ -46,6 +51,10 @@ def workflow(source, profile, loras=None):
         "40": dict(format="png"),
     }.items():
         require(params.items() <= graph[nid]["inputs"].items(), f"non-reference settings at {nid}")
+    require(len(steps) == 3 and all(n in allowed for n, allowed in zip(steps, GRID)), "unknown schedule")
+    for nid, n in zip(("2", "24", "44"), steps):
+        graph[nid]["inputs"]["steps"] = n
+    graph["2"]["inputs"]["sampler_name"] = sampler
     if profile == "HYPERSPEED":
         for target, new, threshold in (("2", "102", 0.20), ("24", "103", 0.25)):
             require(new not in graph, "cache node collision")
@@ -78,7 +87,7 @@ async def monitor(device, folder):
         await asyncio.sleep(1)
 
 
-async def batch(folder, profile, graph, seeds, portable):
+async def batch(folder, profile, graph, seeds, portable, instrument=False):
     root = portable / "ComfyUI" if profile == "PORTABLE" else ROOT
     python = portable / "python_embeded" / "python.exe" if profile == "PORTABLE" else Path(sys.executable)
     for sub in ("user", "input", "custom_nodes", "output"):
@@ -89,6 +98,9 @@ async def batch(folder, profile, graph, seeds, portable):
            "--offline", "--disable-auto-launch", "--base-directory", str(folder), "--user-directory", str(folder / "user"),
            "--models-directory", str(portable / "ComfyUI" / "models"), "--extra-model-paths-config", str(extra),
            "--disable-all-custom-nodes", "--whitelist-custom-nodes", "ANIMA_BOOSTER", "comfyui-impact-pack", "comfyui-impact-subpack"]
+    if instrument:
+        require(profile != "PORTABLE", "instrumentation requires dev runtime")
+        cmd[3:4] = [str(ROOT / "benchmarks/blackwell/profile_server.py"), "--out", str(folder / "detail.json"), "--"]
     if profile in GUARDED:
         with extra.open("a", encoding="utf-8") as paths:
             paths.write(f"guarded:\n  custom_nodes: {(Path(__file__).parent / 'experimental_nodes').resolve().as_posix()}\n")
@@ -119,17 +131,25 @@ async def batch(folder, profile, graph, seeds, portable):
             for node in graph.values():
                 if "seed" in node["inputs"]:
                     node["inputs"]["seed"] = seed
-            total, times = await asyncio.wait_for(run(URL, graph, seed, folder), timeout=400)
+            trace = {}
+            total, times = await asyncio.wait_for(run(URL, graph, seed, folder, trace), timeout=400)
+            files = list((folder / "output").rglob("*.png"))
+            require(len(files) == index + 1, "unexpected saved PNG count")
+            saved = max(files, key=lambda f: f.stat().st_mtime_ns)
+            trace["output_mtime_s"] = saved.stat().st_mtime - trace["start_unix_s"]
+            if instrument:
+                shutil.copyfile(folder / "detail.json", folder / f"s{seed}_detail.json")
+                (folder / "detail.json.jsonl").rename(folder / f"s{seed}_calls.jsonl")
             for key in ("2", "7", "24", "44", "19", "40"):
                 require(times.get(key, 0) > 0, f"cached or missing node {key}")
             digest = check_image(folder / f"s{seed}_n40.png", (3328, 4864), graph)
             text = log.read_text(errors="replace")
             section = text.split("got prompt")[-1]
-            require("Prompt executed in" in section and "30/30" in section, "missing completion")
+            require("Prompt executed in" in section, "missing completion")
             require("Anima prepared for dynamic VRAM" in text, "no DynamicVRAM evidence")
-            face, eye = stages(section)
+            face, eye = verify_sampling(section, graph)
             row = dict(profile=profile, seed=seed, warmup=index == 0, total=total, nodes=times,
-                       face=face, eye=eye, sha256=digest, status="success")
+                       face=face, eye=eye, trace=trace, instrumented=instrument, sha256=digest, status="success")
             with (folder / "data.jsonl").open("a") as f:
                 print(json.dumps(row), file=f, flush=True)
                 os.fsync(f.fileno())
@@ -157,17 +177,19 @@ async def main(args):
             require(not any(Path(x).name in ("main.py", "run_ws.py", "make_nvfp4_v5.py", "layer_sensitivity_v2.py")
                             for x in (p.info["cmdline"] or [])), f"check PID {p.pid} before GPU use")
     require(args.name and args.name not in (".", "..") and Path(args.name).name == args.name, "expected a new run name")
-    folder = RUNS / "v2" / args.name
+    steps = DAILY if args.daily else tuple(args.steps or REFERENCE)
+    v3 = args.daily or args.steps or args.instrument or args.sampler != "euler_ancestral"
+    folder = RUNS / ("v3" if v3 else "v2") / args.name
     folder.mkdir(parents=True, exist_ok=False)
     subprocess.run([sys.executable, OWNER, "gpu-acquire", "paired_v2"], check=True)
     try:
         for profile in args.profiles:
             dest = folder / profile
             dest.mkdir()
-            graph = workflow(args.source, profile, args.loras)
+            graph = workflow(args.source, profile, args.loras, steps, args.sampler)
             (dest / "graph.json").write_text(json.dumps(graph))
             watcher = asyncio.create_task(monitor(device, dest))
-            task = asyncio.create_task(batch(dest, profile, graph, args.seeds, args.portable))
+            task = asyncio.create_task(batch(dest, profile, graph, args.seeds, args.portable, args.instrument))
             done, pending = await asyncio.wait((watcher, task), return_when=asyncio.FIRST_COMPLETED)
             for job in pending:
                 job.cancel()
@@ -187,4 +209,9 @@ if __name__ == "__main__":
     parser.add_argument("--portable", type=Path, default=Path("F:/ComfyUI_windows_portable"))
     parser.add_argument("--seeds", type=int, nargs="+", required=True, help="first seed is excluded as warmup")
     parser.add_argument("--profiles", nargs="+", choices=(*PROFILES, *GUARDED), default=PROFILES)
+    strategy = parser.add_mutually_exclusive_group()
+    strategy.add_argument("--daily", action="store_true", help="experimental 20/16/10, separate from the 30/24/16 reference")
+    strategy.add_argument("--steps", type=int, nargs=3, metavar=("K", "FACE", "EYE"))
+    parser.add_argument("--sampler", choices=("euler_ancestral", "euler", "heun", "res_multistep"), default="euler_ancestral")
+    parser.add_argument("--instrument", action="store_true", help="synchronized diagnostic run, excluded from speed comparisons")
     asyncio.run(main(parser.parse_args()))

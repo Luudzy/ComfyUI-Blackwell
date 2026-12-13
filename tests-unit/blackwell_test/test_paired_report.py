@@ -38,3 +38,32 @@ def test_require_decode_after_crop():
     a, b = stages(log.replace("24/24", "24/24\n[Impact Pack] vae decoded"))
     assert a["crops"] == [[832, 1216]]
     assert b["refined"] == 0
+
+
+def test_no_instrumented_speedup():
+    assert exclusion(row(1, 2), dict(row(1, 2), instrumented=True)) == "synchronized diagnostics"
+
+
+def test_require_last_step_for_each_crop():
+    from recover_dm import verify_sampling
+    graph = {key: {"inputs": {"steps": n}} for key, n in zip(("2", "24", "44"), (20, 16, 10))}
+    log = ("20/20\n0: 640x448 (no detections), 10ms\n0: 640x448 2 eyes, 12ms\n"
+           + "segment upscale for crop -> (216, 512)\n10/10\n[Impact Pack] vae decoded\n" * 2)
+    assert verify_sampling(log, graph)[1]["refined"] == 2
+    for partial in (log.replace("10/10", "9/10", 1), log.replace("20/20", "120/200")):
+        with pytest.raises(ValueError):
+            verify_sampling(partial, graph)
+
+
+def test_explicit_daily_keeps_reference_and_cache_scope():
+    from paired_v2 import workflow, DAILY, REFERENCE
+    template = Path(__file__).resolve().parents[2] / "benchmarks/blackwell/v5-reference.json"
+    base = workflow(template, "BALANCED")
+    experimental = workflow(template, "GUARD_KF", steps=DAILY)
+    for g, expected in ((base, REFERENCE), (experimental, DAILY)):
+        assert tuple(g[i]["inputs"]["steps"] for i in ("2", "24", "44")) == expected
+    assert base["44"] == dict(experimental["44"], inputs=dict(experimental["44"]["inputs"], steps=16))
+    assert all(experimental[n]["inputs"]["model"] == ["guard-" + n, 0] for n in ("2", "24"))
+    assert workflow(template, "BALANCED") == base
+    with pytest.raises(ValueError):
+        workflow(template, "BALANCED", steps=(20, 16, 0))

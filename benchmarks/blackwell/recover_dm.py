@@ -13,17 +13,27 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def stages(log):
+def verify_sampling(log, graph):
+    k, face, eye = (graph[nid]["inputs"]["steps"] for nid in ("2", "24", "44"))
+    require(all(type(n) is int and n > 0 for n in (k, face, eye)), "invalid step count")
+    head = re.split(r"0: \d+x\d+ .*?, [\d.]+ms", log, maxsplit=1)[0]
+    require(re.search(rf"(?<!\d){k}/{k}(?!\d)", head), "incomplete KSampler")
+    return stages(log, (face, eye))
+
+
+def stages(log, detail_steps=(24, 16)):
     # Each completed Impact crop emits one decode. The last tqdm line may be duplicated.
     detections = list(re.finditer(r"0: \d+x\d+ (.*?), [\d.]+ms", log))
     require(len(detections) == 2, "expected face and eye detector output")
     stages = []
-    for i, (det, steps) in enumerate(zip(detections, (24, 16))):
+    for i, (det, steps) in enumerate(zip(detections, detail_steps)):
         section = log[det.end():detections[i + 1].start() if i == 0 else None]
         crops = re.findall(r"segment upscale for .*? -> \((\d+), (\d+)\)", section)
         count = section.count("[Impact Pack] vae decoded")
         require(count == len(crops), f"crop/decode mismatch: {count} vs {crops}")
-        require(not count or f"{steps}/{steps}" in section, "missing final sampling step")
+        for crop in section.split("segment upscale for ")[1:]:
+            progress = crop.split("[Impact Pack] vae decoded", 1)[0]
+            require(re.search(rf"(?<!\d){steps}/{steps}(?!\d)", progress), "missing final sampling step")
         stages.append({"detector": det.group(1), "refined": count, "crops": [[int(x), int(y)] for x, y in crops]})
     return stages
 

@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 from statistics import median, quantiles
 
-from recover_dm import check_image, require, stages
+from recover_dm import check_image, require, verify_sampling
 from workflow_audit import problems
 
 NODES = {"2": "sampler", "7": "decode", "24": "face", "44": "eye", "19": "upscale", "40": "save"}
@@ -22,6 +22,8 @@ def workload(row):
 
 
 def exclusion(ref, row):
+    if any(x.get("instrumented") for x in (ref, row)):
+        return "synchronized diagnostics"
     if any(abs(x["total"] - x["server_s"]) > 1 for x in (ref, row)):
         return "client/server gap over 1 s"
     if workload(ref) != workload(row):
@@ -45,7 +47,7 @@ def load(folder, *, allow_interrupted=False):
     for i, (row, section) in enumerate(zip(rows, parts)):
         seed = row["seed"]
         require(row["profile"] == folder.name and row["status"] == "success" and row["warmup"] == (i == 0), "status")
-        require(stages(section) == [row["face"], row["eye"]] and "30/30" in section, "stage evidence")
+        require(verify_sampling(section, graph) == [row["face"], row["eye"]], "stage evidence")
         server = re.findall(r"Prompt executed in ([\d.]+) seconds", section)
         require(len(server) == 1, "completion count")
         row["server_s"] = float(server[0])

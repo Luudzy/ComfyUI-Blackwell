@@ -141,3 +141,7 @@ Supersedes earlier daily quality claims and mixed totals. See [provenance and re
 ## V2 checkpoint after restart
 
 Verified the user-requested stop of pilot02 during its third submission. Portable 60202 finished with all refinements in 74.770 s before the stop. The two partial sessions together cover all four profiles but are unsuitable for a pooled ranking. The machine restarted before the next session. The project was clean of active benchmark jobs and port 8190 was free. The first native block screen is recorded in results/rrdb_native_v2.json under benchmarks/blackwell.
+
+## HyperSpeed V3 · 2026-12-13
+
+[Initial daily screen and user measurements](HYPERSPEED-V3-REPORT.md). The 20/16/10 schedule is an explicit experiment. Keep 30/24/16 as the quality reference. No stable changes. Native UI development is isolated on experimental/native-ui-rust.

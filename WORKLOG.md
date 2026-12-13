@@ -40,3 +40,9 @@
 
 - pilot01 before the unexpected reboot and pilot02 before the requested restart are preserved under .blackwell-runs/v2. Revalidated all completed images, including the second Portable warmup and Portable 60202. No measured Portable 60201 completed in pilot02. No 60202 completed in pilot01 for Portable.
 - Published experimental commits through 7db4324ce to blackwell-dev only. A full check_publish.py pass preceded the push. Main confirmed at 26f92c374. The pending TensorRT trunk test uses the existing GPU lease, bounded dynamic tile sizes, 4x-AnimeSharp and two complete 3328x4864 tensors.
+
+### V3 initial daily screen
+
+- Recovered the completed TensorRT trunk results and verified the numbers against the local file.
+- Ran three isolated servers, one warmup and two measured seeds per profile. All nine PNGs and all 27 refined regions verified. Recorded client, server and file milestones. The two candidate caches change iris details. No promotion.
+- Attached exclusive synchronized stage timing to the optional profiler. Instrumented runs are excluded from paired speed summaries.
