@@ -1,5 +1,19 @@
 # Development checkpoint
 
+## Paused by user · 2026-12-13 09:00 BRT
+
+Resume only on request. The objective remains 10 s experimental at 3328 × 4864, saved PNG with all expected refinements, plus full UI parity. No automatic job or agent restart. Historical ordering below is superseded by this P0 queue. Stable main and blackwell-v0.1.2 remain at 26f92c374.
+
+**Engine** on blackwell-dev at 1f23071b4 before this checkpoint. The CPU SAM 1 probe verified two final masks on saved pre-eye PNGs, including one two-eye warmup. Three new isolation tests passed. See HYPERSPEED-V3-REPORT.md and the local log .blackwell-runs/v3/sam-pause01.log. The adapter is only used by the probe. No inference default changed.
+
+1. First extend evidence for SAM with new corrected pre-eye samples. Use the project venv and `benchmarks/blackwell/sam_regions_probe.py .blackwell-runs/dm F:/ComfyUI_windows_portable/ComfyUI/models --seeds 441 442 448` under CPU-only settings. Keep a new log. Compare individual masks before combining, include a timed two-eye case, then wire opt-in experimental dispatch at the eye SAM input only. Gate the GPU run on encoder counts, refinement counts, matching boxes/crops, PNG and metadata.
+2. Check current ownership, GPU guard, ports, game processes, available RAM, VRAM, temperature and disk. If occupied, leave other processes running. On an idle GPU use fresh directories and one job at a time. Compare PNG1 to BLEND, PNG4 and KV64 separately via paired_v2.py --daily with seeds 70300 70301 70302 and native_report.py --blend, --png-stripes or --kv. Verify actual dispatch and final pixels. Test TRT_STREAM with independent stream and persistent workspace against HYPERSPEED. Preserve native02 as interrupted.
+3. Run the resident BALANCED reference01 comparison below. Keep 30/24/16 separate from 20/16/10 and evaluate 16/12/8 perceptually with new seeds. Match face and eye counts, inspect irises and address HYPERSPEED drift before promotion. Evaluate two-eye batching with sequential noise and seed controls. Resume CUDA Graphs and native kernel work after profiling.
+4. Native UI lives separately on experimental/native-ui-rust, code d699296db and checkpoint b758c0322. See NATIVE-UI-STATUS.md for the full P0 queue. Release binaries, synthetic Anima through Rust, real frontend round trip, remaining widgets and wiring, JS fallback, visual fidelity, Brave/WebView2 comparisons, demand rendering, culling, textures, backpressure, backend management and profiles remain open. Keep heavy builds out of timing windows.
+
+The previous direct owner PID 20452 was no longer alive on return. Verify the current handoff state before resuming. No task requires changing user files or stopping a game.
+
+
 Updated 2026-12-13
 
 ## Active work

@@ -1,5 +1,12 @@
 # HANDOFF-CODEX — BLACKWELL HYPERSPEED, ROAD TO 10 SECONDS
 
+## User pause · 2026-12-13 09:00 BRT
+
+No autonomous restart. Follow the P0 order at the top of DEVELOPMENT-CHECKPOINT.md when resumed. Earlier ordering below is historical. The first action is individual SAM mask verification with new corrected pre-eye samples, before integrating the shared embedding into an isolated GPU run. The CPU replay is recorded in HYPERSPEED-V3-REPORT.md and .blackwell-runs/v3/sam-pause01.log. No timed two-eye GPU result exists.
+
+Engine experiment 1f23071b4 has three passing isolation tests. Native UI code d699296db, checkpoint b758c0322, has 17 passing Rust tests, synchronized scalar editing and exact 64-bit seed transport. Read NATIVE-UI-STATUS.md in D:/projetos/comfyui-native-ui before release compilation. Retain main at v0.1.2. Recheck live processes, GPU lock, memory guard and fresh output paths before any GPU work. Do not terminate external applications.
+
+
 ## V3 · 2026-12-13
 
 The latest CPU checkpoint includes BLEND, PNG4, KV64 and the PROTECTED portrait retry. All are pending controlled GPU validation. No promotion from CPU tests. The UI branch includes a two-preset inspector, 14 Rust tests and a 256-job headless transport comparison. The full engine test command uses BLACKWELL_TEST_BLEND=1 with pytest on tests-unit/blackwell_test and tests-unit/comfy_extras_test/save_image_advanced_preview_test.py. The native test requires local Windows clang++. Preserve incomplete directories and use fresh run names.

@@ -159,3 +159,16 @@ The earlier corrected V2 snapshots measure a different point, before each Detail
 Use paired_v2.py portrait01 --daily --profiles PROTECTED --seeds 70300 70301 70302 and analyze with protected_pair.py .blackwell-runs/v3/portrait01/PROTECTED. This experiment expects one face and two eyes for the specific synthetic portrait. It records unmodified accepted SEG boxes, confidences and each stage’s actual crop count. Missing or extra regions, unfinished crops or a margin at or below 0.055 trigger one attempt with both TeaCache nodes removed. This experimental band comes from the 0.054 score change observed on 441 plus rounding uncertainty. It is uncalibrated. No threshold changes. Both attempts retain the seed, steps, detectors, LoRAs, upscale and PNG settings.
 
 A fallback selects the unaccelerated sampling attempt and keeps both PNGs. A remaining risk is flagged for review. Unique cases like 448 can waste a retry and are not evidence of a missed refinement. No retry is attempted after a failed prompt, server failure or missing evidence. The ordinary timing report excludes this profile. The dedicated report includes the sum of prompt times and cumulative wall time through download and verification, including the first attempt. A simulated server test verified both paths, the retry cap, accounting and rejection of incomplete logs. Real GPU validation remains open.
+
+## Checkpoint · SAM image reuse · 2026-12-13
+
+Experiment 1f23071b4 uses the installed Impact Pack, SAM ViT-B and eye detector on the corrected run4 pre-eye outputs. It reuses only the encoding of byte-identical RGB pixels inside prepare_device / release_device. Each box still gets a prompt decoder call. The first interrupted attempt left no recoverable result. A bounded CPU replay completed with two threads and a local log in .blackwell-runs/v3/sam-pause01.log.
+
+| Seed | Category | Eyes | Encoder calls original → shared | Mask pixels | Nonzero | Combined mask |
+|---|---|---:|---:|---:|---:|---|
+| 415 | Cold warmup | 2 | 2 → 1 | 1,011,712 | 51,992 | torch.equal |
+| 421 | Warm | 1 | 1 → 1 | 1,011,712 | 68,451 | torch.equal |
+
+Forward hooks counted calls. Original/shared times for make_sam_mask were 16.797/8.050 s cold and 7.850/7.818 s warm in reversed order. No warm two-eye pair was measured. The inputs were decoded 8-bit PNGs. The checks covered combined masks only. Individual masks, full-precision live inputs, sampling, output fidelity, VRAM, latency and GPU reuse remain unverified. Three targeted tests passed for reuse, invalidation, unsupported inputs, interruption cleanup and model changes.
+
+The prior GPU evidence remains daily01, detail01 and native01. HYPERSPEED stays E3 due to iris changes. Native02 was interrupted before a completed image. BLEND, PNG4, KV64, PROTECTED and TRT_STREAM lack full workflow GPU validation. The 28.92 s user observation included a single eye. No new GPU run or performance claim accompanies this pause.

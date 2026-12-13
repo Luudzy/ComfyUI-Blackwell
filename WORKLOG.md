@@ -75,3 +75,7 @@ The first V5 cross-attention block passed an eight-input CPU comparison includin
 ### 2026-12-13 · Regional diagnostics
 
 Replayed corrected pre-detailer scores and six final images. Confirmed the installed detector returns one-element confidence arrays and validated the observer on 18 CPU calls. Added a single guarded retry with billing and explicit review. The Rust client verified synchronized preset changes, burst handling and direct RGB conversion. Its separate CPU-only 256-output screen measured p50 68.043 ms versus 86.241 ms with the older conversion.
+
+### 2026-12-13 · Pause
+
+Preserved the synchronized Native UI editor and the SAM experiment. Three SAM isolation tests passed. CPU replay 415 and 421 compared final masks exactly. Only the cold case had two eyes. See HYPERSPEED-V3-REPORT.md for limits and DEVELOPMENT-CHECKPOINT.md for the P0 order.

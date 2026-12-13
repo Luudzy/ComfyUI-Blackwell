@@ -161,3 +161,7 @@ KV64 keeps a bounded per-sampler text projection cache. First V5 cross-attention
 ### Detector and native UI checkpoint
 
 149 focused Python tests with the native compositor, 14 Rust tests, eight interactive protocol submissions on CPU and four headless client series of 64 outputs. The inspector supports reversible step presets on the known detector chain. One-to-one region diagnostics confirm a minimum fixed-eye SSIM of 0.629 for daily01 HYPERSPEED. The opt-in PROTECTED retry requires actual GPU validation. No stable changes.
+
+## 2026-12-13 · User pause
+
+Checkpoint in DEVELOPMENT-CHECKPOINT.md. The SAM CPU probe verified two combined masks. Full workflow validation is pending. Rust editor d699296db with 17 tests is preserved on experimental/native-ui-rust. No release or live GPU run during this checkpoint.
