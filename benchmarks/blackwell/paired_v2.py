@@ -14,6 +14,7 @@ from urllib.request import urlopen
 import psutil
 import pynvml as nv
 
+from gpu_guard import Guard
 from recover_dm import check_image, require, verify_sampling
 from run_ws import run
 from workflow_audit import assign_prompts, NEGATIVE
@@ -26,6 +27,7 @@ PROMPT = ("masterpiece, best quality, anime illustration, portrait of an adult w
           "green eyes, short brown hair, looking at the viewer, soft daylight, snowy park background")
 GUARDED = {"GUARD_K": ("2",), "GUARD_FACE": ("24",), "GUARD_EYE": ("44",), "GUARD_KF": ("2", "24")}
 PROFILES = ("BALANCED", "HYPERSPEED", "QUALITY", "PORTABLE")
+TRT = ("TRT_KF", "TRT_PNG", "TRT_STREAM")
 
 
 REFERENCE = (30, 24, 16)
@@ -55,7 +57,12 @@ def workflow(source, profile, loras=None, steps=REFERENCE, sampler="euler_ancest
     for nid, n in zip(("2", "24", "44"), steps):
         graph[nid]["inputs"]["steps"] = n
     graph["2"]["inputs"]["sampler_name"] = sampler
-    if profile == "HYPERSPEED":
+    if profile in TRT:
+        require(graph["19"]["class_type"] == "ImageUpscaleWithModel", "unexpected upscaler")
+        graph["19"]["class_type"] = "BlackwellTrtUpscale"
+    if profile in ("PNG1", "TRT_PNG"):
+        graph["40"]["inputs"]["format.compression_level"] = 1
+    if profile in ("HYPERSPEED", "TRT_KF", "TRT_STREAM"):
         for target, new, threshold in (("2", "102", 0.20), ("24", "103", 0.25)):
             require(new not in graph, "cache node collision")
             inputs = graph[target]["inputs"]
@@ -74,8 +81,9 @@ def workflow(source, profile, loras=None, steps=REFERENCE, sampler="euler_ancest
     return graph
 
 
-async def monitor(device, folder):
+async def monitor(device, folder, guard):
     while True:
+        guard.check()
         temp = nv.nvmlDeviceGetTemperature(device, nv.NVML_TEMPERATURE_GPU)
         ram = psutil.virtual_memory().available >> 20
         disk = shutil.disk_usage(folder).free >> 20
@@ -101,20 +109,27 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False):
     if instrument:
         require(profile != "PORTABLE", "instrumentation requires dev runtime")
         cmd[3:4] = [str(ROOT / "benchmarks/blackwell/profile_server.py"), "--out", str(folder / "detail.json"), "--"]
-    if profile in GUARDED:
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", YOLO_CONFIG_DIR=str(folder / "yolo"))
+    if profile in TRT:
+        lib = RUNS / "v2" / "trt-10.16.1"
+        require((lib / "tensorrt_bindings").is_dir(), "missing isolated TRT target")
+        env["PYTHONPATH"] = os.pathsep.join((str(lib), str(Path(__file__).resolve().parent)))
+        env["BLACKWELL_RRDB_PROBE"] = str(folder)
+        env["BLACKWELL_RRDB_STREAM"] = str(int(profile == "TRT_STREAM"))
+    if profile in GUARDED or profile in TRT:
         with extra.open("a", encoding="utf-8") as paths:
             paths.write(f"guarded:\n  custom_nodes: {(Path(__file__).parent / 'experimental_nodes').resolve().as_posix()}\n")
         cmd.append("blackwell_v2")
     if profile == "PORTABLE":
         cmd.append("--windows-standalone-build")
-    if profile in ("BALANCED", "HYPERSPEED") or profile in GUARDED:
+    if profile in ("BALANCED", "HYPERSPEED", "PNG1", *TRT) or profile in GUARDED:
         cmd.extend(["--fast", "fp16_accumulation", "--use-ck-attention"])
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 8190))
     log = folder / "server.log"
     with log.open("xb") as output:
         proc = psutil.Popen(cmd, cwd=folder, stdout=output, stderr=subprocess.STDOUT,
-                            env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1", YOLO_CONFIG_DIR=str(folder / "yolo")))
+                            env=env)
     try:
         for _ in range(150):
             require(proc.poll() is None, f"startup failed: {log}")
@@ -147,6 +162,9 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False):
             section = text.split("got prompt")[-1]
             require("Prompt executed in" in section, "missing completion")
             require("Anima prepared for dynamic VRAM" in text, "no DynamicVRAM evidence")
+            if profile in TRT:
+                require(f"Blackwell RRDB tiles=6 built={int(index == 0)}" in section and "RRDB fallback" not in section,
+                        "unexpected TensorRT fallback or invalidation")
             face, eye = verify_sampling(section, graph)
             row = dict(profile=profile, seed=seed, warmup=index == 0, total=total, nodes=times,
                        face=face, eye=eye, trace=trace, instrumented=instrument, sha256=digest, status="success")
@@ -168,7 +186,16 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False):
 
 async def main(args):
     require(subprocess.check_output(["git", "-C", ROOT, "branch", "--show-current"]).strip() == b"blackwell-dev", "branch")
-    nv.nvmlInit()
+    with Guard() as guard:
+        guard.check()
+        nv.nvmlInit()
+        try:
+            await run_profiles(args, guard)
+        finally:
+            nv.nvmlShutdown()
+
+
+async def run_profiles(args, guard):
     device = nv.nvmlDeviceGetHandleByIndex(0)
     require(nv.nvmlDeviceGetCudaComputeCapability(device) == (12, 0), "expected SM120")
     require(len(set(args.seeds)) == len(args.seeds) and len(args.seeds) > 1, "warmup plus unique seeds required")
@@ -178,17 +205,19 @@ async def main(args):
                             for x in (p.info["cmdline"] or [])), f"check PID {p.pid} before GPU use")
     require(args.name and args.name not in (".", "..") and Path(args.name).name == args.name, "expected a new run name")
     steps = DAILY if args.daily else tuple(args.steps or REFERENCE)
-    v3 = args.daily or args.steps or args.instrument or args.sampler != "euler_ancestral"
+    v3 = (args.daily or args.steps or args.instrument or args.sampler != "euler_ancestral"
+          or set(args.profiles).intersection((*TRT, "PNG1")))
     folder = RUNS / ("v3" if v3 else "v2") / args.name
     folder.mkdir(parents=True, exist_ok=False)
     subprocess.run([sys.executable, OWNER, "gpu-acquire", "paired_v2"], check=True)
     try:
         for profile in args.profiles:
+            guard.check()
             dest = folder / profile
             dest.mkdir()
             graph = workflow(args.source, profile, args.loras, steps, args.sampler)
             (dest / "graph.json").write_text(json.dumps(graph))
-            watcher = asyncio.create_task(monitor(device, dest))
+            watcher = asyncio.create_task(monitor(device, dest, guard))
             task = asyncio.create_task(batch(dest, profile, graph, args.seeds, args.portable, args.instrument))
             done, pending = await asyncio.wait((watcher, task), return_when=asyncio.FIRST_COMPLETED)
             for job in pending:
@@ -197,7 +226,6 @@ async def main(args):
             for job in done:
                 job.result()
     finally:
-        nv.nvmlShutdown()
         subprocess.run([sys.executable, OWNER, "gpu-release"], check=True)
 
 
@@ -208,7 +236,7 @@ if __name__ == "__main__":
     parser.add_argument("--loras", nargs=2, help="LoRA file names at nodes 22 and 55, respectively")
     parser.add_argument("--portable", type=Path, default=Path("F:/ComfyUI_windows_portable"))
     parser.add_argument("--seeds", type=int, nargs="+", required=True, help="first seed is excluded as warmup")
-    parser.add_argument("--profiles", nargs="+", choices=(*PROFILES, *GUARDED), default=PROFILES)
+    parser.add_argument("--profiles", nargs="+", choices=(*PROFILES, *GUARDED, *TRT, "PNG1"), default=PROFILES)
     strategy = parser.add_mutually_exclusive_group()
     strategy.add_argument("--daily", action="store_true", help="experimental 20/16/10, separate from the 30/24/16 reference")
     strategy.add_argument("--steps", type=int, nargs=3, metavar=("K", "FACE", "EYE"))

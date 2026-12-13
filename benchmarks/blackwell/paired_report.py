@@ -48,6 +48,14 @@ def load(folder, *, allow_interrupted=False):
         seed = row["seed"]
         require(row["profile"] == folder.name and row["status"] == "success" and row["warmup"] == (i == 0), "status")
         require(verify_sampling(section, graph) == [row["face"], row["eye"]], "stage evidence")
+        if folder.name in ("TRT_KF", "TRT_PNG", "TRT_STREAM"):
+            require(f"Blackwell RRDB tiles=6 built={int(i == 0)}" in section and "RRDB fallback" not in section,
+                    "TensorRT dispatch")
+            build = json.loads((folder / "build.json").read_bytes())
+            if folder.name == "TRT_STREAM":
+                require(build["user_managed"] and "Blackwell RRDB managed=1" in section
+                        and "Using default stream in enqueueV3" not in section, "missing managed dispatch")
+            require(build["layers"] > 0 and build["build_s"] > 0 and build["context_bytes"] > 0, "engine evidence")
         server = re.findall(r"Prompt executed in ([\d.]+) seconds", section)
         require(len(server) == 1, "completion count")
         row["server_s"] = float(server[0])
@@ -75,7 +83,12 @@ def report(path, profiles):
     for profile in profiles:
         graph, rows, telemetry = load(path / profile)
         require([r["seed"] for r in rows] == [r["seed"] for r in refs], "inconsistent seed order")
-        if profile == "HYPERSPEED":
+        if profile in ("TRT_KF", "TRT_PNG", "TRT_STREAM"):
+            require(graph["19"]["class_type"] == "BlackwellTrtUpscale", "TensorRT upscaler")
+            graph["19"]["class_type"] = "ImageUpscaleWithModel"
+        if profile in ("PNG1", "TRT_PNG"):
+            require(graph["40"]["inputs"].pop("format.compression_level") == 1, "PNG")
+        if profile in ("HYPERSPEED", "TRT_KF", "TRT_STREAM"):
             for nid, target, threshold in (("102", "2", 0.20), ("103", "24", 0.25)):
                 patch = graph.pop(nid)
                 require(patch["class_type"] == "AnimaTeaCache" and patch["inputs"]["threshold"] == threshold, "cache")

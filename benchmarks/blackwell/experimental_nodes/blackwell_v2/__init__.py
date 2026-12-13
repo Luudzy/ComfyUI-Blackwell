@@ -3,6 +3,7 @@ from comfy.patcher_extension import WrappersMP
 from comfy_api.latest import ComfyExtension, io
 
 from .gate import scoped_sampler
+from .upscale import BlackwellTrtUpscale
 
 
 class BlackwellGuardedCache(io.ComfyNode):
@@ -31,7 +32,7 @@ class BlackwellGuardedCache(io.ComfyNode):
 
 class BenchmarkExtension(ComfyExtension):
     async def get_node_list(self):
-        return [BlackwellGuardedCache]
+        return [BlackwellGuardedCache, BlackwellTrtUpscale]
 
 
 async def comfy_entrypoint():

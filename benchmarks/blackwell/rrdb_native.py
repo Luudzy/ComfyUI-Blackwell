@@ -17,7 +17,7 @@ import psutil
 from torch import nn
 
 
-def trt_block(trt, block, x, folder, level, *, dynamic=False):
+def trt_block(trt, block, x, folder, level, *, dynamic=False, managed=False):
     """Build an FP16 RRDB or a sequence of RRDBs with bounded spatial dimensions."""
     logger = trt.Logger(trt.Logger.WARNING)
     builder = trt.Builder(logger)
@@ -103,22 +103,52 @@ def trt_block(trt, block, x, folder, level, *, dynamic=False):
     runtime = trt.Runtime(logger)
     started = perf_counter()
     engine = runtime.deserialize_cuda_engine(plan)
-    context = engine.create_execution_context()
+    if engine is None:
+        raise RuntimeError("TensorRT deserialization failed")
+    strategy = trt.ExecutionContextAllocationStrategy
+    context = engine.create_execution_context(strategy.USER_MANAGED if managed else strategy.STATIC)
+    if context is None:
+        raise RuntimeError("TensorRT context creation failed")
+    workspace = None
     load = perf_counter() - started
     info = dict(version=trt.__version__, key=digest.hexdigest(), build_s=build, load_s=load,
                 engine_bytes=len(bytes(plan)), context_bytes=engine.device_memory_size_v2,
-                layers=engine.num_layers, builder_level=level)
+                layers=engine.num_layers, builder_level=level, user_managed=managed)
     (folder / "build.json").write_text(json.dumps(info, indent=2))
 
+    dtype, device, input_shape = x.dtype, x.device, tuple(x.shape)
+
+    def release():
+        nonlocal context, workspace
+        if context is not None:
+            torch.cuda.current_stream(device).synchronize()
+            workspace = None
+            if not managed:
+                context = None
+
     def execute(data):
-        if data.dtype != x.dtype or data.device != x.device or data.shape[:2] != x.shape[:2]:
+        nonlocal context, workspace
+        if data.dtype != dtype or data.device != device or data.shape[:2] != input_shape[:2]:
             raise ValueError("incompatible input")
+        if context is None:
+            started = perf_counter()
+            context = engine.create_execution_context()
+            execute.setup_s = perf_counter() - started
+            if context is None:
+                raise RuntimeError("TensorRT context allocation failed")
+        if managed and workspace is None:
+            started = perf_counter()
+            workspace = torch.empty(info["context_bytes"], device=device, dtype=torch.uint8)
+            if workspace.data_ptr() % 256:
+                raise RuntimeError("TensorRT workspace alignment")
+            context.set_device_memory(workspace.data_ptr(), workspace.numel())
+            execute.setup_s = perf_counter() - started
         if dynamic:
             if not all(a <= n <= b for n, a, b in zip(data.shape, bounds[0], bounds[2])):
                 raise ValueError("unsupported tile")
             if not context.set_input_shape("features", tuple(data.shape)):
                 raise RuntimeError("TensorRT rejected tile")
-        elif data.shape != x.shape:
+        elif data.shape != input_shape:
             raise ValueError("unexpected tile size")
         src = data.contiguous()
         buf = torch.empty_like(src)
@@ -128,6 +158,8 @@ def trt_block(trt, block, x, folder, level, *, dynamic=False):
             raise RuntimeError("TensorRT execution failed")
         return buf.contiguous(memory_format=torch.channels_last)
 
+    execute.setup_s = 0.0
+    execute.release = release
     return execute, (runtime, engine, logger), info
 
 
