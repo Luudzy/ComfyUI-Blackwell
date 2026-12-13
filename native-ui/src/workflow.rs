@@ -131,6 +131,32 @@ impl Document {
             .prompt
             .as_ref()
             .ok_or("Export API JSON in the original frontend before running this workflow")?;
+        if self.workflow.is_some() {
+            let view = self.graph()?;
+            let api = self.project(false)?;
+            let indices: HashMap<_, _> = api
+                .nodes
+                .iter()
+                .enumerate()
+                .map(|(i, n)| (n.id.as_str(), i))
+                .collect();
+            for (i, node) in view.nodes.iter().enumerate() {
+                let Some(&j) = indices.get(node.id.as_str()) else {
+                    continue;
+                };
+                for port in ["positive", "negative"] {
+                    let expected = view.encoders(i, port);
+                    let actual = api.encoders(j, port);
+                    if !expected.is_empty() && !actual.is_empty() && expected != actual {
+                        return Err(format!(
+                            "Conditioning mismatch at {} ({port}). Review in original UI.",
+                            node.id
+                        )
+                        .into());
+                    }
+                }
+            }
+        }
         let mut req = json!({"prompt":prompt,"client_id":client,"prompt_id":job});
         if let Some(w) = &self.workflow {
             req["extra_data"] = json!({"extra_pnginfo":{"workflow":w}});
@@ -152,6 +178,9 @@ impl Document {
         }
     }
     pub fn graph(&self) -> Result<Graph> {
+        self.project(self.workflow.is_some())
+    }
+    fn project(&self, frontend: bool) -> Result<Graph> {
         let mut nodes = Vec::new();
         let mut edges = Vec::new();
         let mut index = HashMap::new();
@@ -167,7 +196,8 @@ impl Document {
             });
             Ok(())
         };
-        if let Some(w) = &self.workflow {
+        if frontend {
+            let w = self.workflow.as_ref().ok_or("No frontend graph")?;
             let list = w["nodes"].as_array().ok_or("Missing frontend nodes")?;
             for n in list {
                 insert(id(&n["id"])?, &n["type"], pair(&n["pos"]))?
@@ -202,25 +232,63 @@ impl Document {
             }
             for (key, n) in map {
                 for (name, v) in n["inputs"].as_object().ok_or("Missing inputs")? {
-                    if let Some([a, b]) = v.as_array().map(Vec::as_slice) {
-                        if b.is_u64()
-                            && let Ok(src) = id(a)
-                            && let Some(&from) = index.get(&src)
-                        {
-                            edges.push(Edge {
-                                from,
-                                to: index[key],
-                                slot: name.clone(),
-                            })
-                        }
+                    if let Some([a, b]) = v.as_array().map(Vec::as_slice)
+                        && b.is_u64()
+                        && let Ok(src) = id(a)
+                        && let Some(&from) = index.get(&src)
+                    {
+                        edges.push(Edge {
+                            from,
+                            to: index[key],
+                            slot: name.clone(),
+                        })
                     }
                 }
             }
         }
-        Ok(Graph { nodes, edges })
+        let mut graph = Graph { nodes, edges };
+        if !frontend {
+            graph.layout();
+        }
+        Ok(graph)
     }
 }
 impl Graph {
+    fn layout(&mut self) {
+        // API graphs carry no coordinates. Topological columns are view state only.
+        let n = self.nodes.len();
+        let mut degree = vec![0usize; n];
+        let mut out = vec![Vec::new(); n];
+        for e in &self.edges {
+            degree[e.to] += 1;
+            out[e.from].push(e.to)
+        }
+        let mut ready: std::collections::VecDeque<_> = (0..n).filter(|&i| degree[i] == 0).collect();
+        let mut depth = vec![0usize; n];
+        let mut counts = vec![0usize; n + 1];
+        while let Some(i) = ready.pop_front() {
+            counts[depth[i]] += 1;
+            for &j in &out[i] {
+                depth[j] = depth[j].max(depth[i] + 1);
+                degree[j] -= 1;
+                if degree[j] == 0 {
+                    ready.push_back(j)
+                }
+            }
+        }
+        if degree.iter().any(|&d| d != 0) {
+            return;
+        }
+        let mut rows = vec![0; n + 1];
+        for (i, node) in self.nodes.iter_mut().enumerate() {
+            let col = depth[i];
+            node.pos = [
+                col as f32 * 288.,
+                (rows[col] as f32 - 0.5 * counts[col] as f32) * 172.,
+            ];
+            rows[col] += 1;
+        }
+    }
     // Walk upstream from the actual consumer ports. Keep direct and shared encoders distinct.
     pub fn encoders(&self, start: usize, role: &str) -> Vec<&str> {
         let mut queue: Vec<_> = self
@@ -291,6 +359,62 @@ mod tests {
         fs::remove_file(file)?;
         doc.move_node(0, [14., 15.]);
         assert_eq!(doc.workflow.unwrap()["nodes"][0]["pos"]["z"], 7);
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod dual_document {
+    use super::*;
+    #[test]
+    fn png_workflow_and_prompt_must_agree_on_roles() -> Result<()> {
+        let ui = json!({"nodes":[{"id":99,"type":"CLIPTextEncode"},{"id":5,"type":"CLIPTextEncode"},
+            {"id":"sampler","type":"KSampler","inputs":[{"name":"negative"},{"name":"positive"}]}],
+            "links":[{"id":80,"origin_id":5,"target_id":"sampler","target_slot":0},
+            {"id":11,"origin_id":99,"target_id":"sampler","target_slot":1}],"extra":{"custom":[2,4]}});
+        let api = json!({"99":{"class_type":"CLIPTextEncode","inputs":{"text":"subject"}},
+            "5":{"class_type":"CLIPTextEncode","inputs":{"text":"artifacts"}},
+            "sampler":{"class_type":"KSampler","inputs":{"negative":["5",0],"positive":["99",0]}}});
+        let file = std::env::temp_dir().join(format!("{}.png", uuid::Uuid::new_v4()));
+        {
+            let mut e = png::Encoder::new(File::create_new(&file)?, 1, 1);
+            e.add_text_chunk("prompt".to_string(), api.to_string())?;
+            e.add_itxt_chunk("workflow".to_string(), ui.to_string())?;
+            let mut w = e.write_header()?;
+            w.write_image_data(&[0])?;
+        }
+        let mut doc = Document::load(&file)?;
+        fs::remove_file(file)?;
+        let body = doc.payload("client", "key")?;
+        assert_eq!(body["prompt"], api);
+        assert_eq!(body["extra_data"]["extra_pnginfo"]["workflow"], ui);
+        doc.prompt.as_mut().unwrap()["sampler"]["inputs"] =
+            json!({"positive":["5",0],"negative":["99",0]});
+        assert!(doc.payload("client", "other").is_err());
+        Ok(())
+    }
+    #[test]
+    fn actual_default_frontend_graph_is_lossless() -> Result<()> {
+        let text = include_str!("../../default_workflow.json");
+        let v: Value = serde_json::from_str(text)?;
+        let doc = Document::from_json(v.clone())?;
+        let graph = doc.graph()?;
+        assert_eq!(graph.nodes.len(), v["nodes"].as_array().unwrap().len());
+        assert_eq!(graph.edges.len(), v["links"].as_array().unwrap().len());
+        let sampler = graph
+            .nodes
+            .iter()
+            .position(|n| n.kind == "KSampler")
+            .unwrap();
+        let pos = graph.encoders(sampler, "positive");
+        let neg = graph.encoders(sampler, "negative");
+        assert_eq!((pos.len(), neg.len()), (1, 1));
+        assert_ne!(pos, neg);
+        let file = std::env::temp_dir().join(format!("{}.json", uuid::Uuid::new_v4()));
+        doc.export(&file, false)?;
+        let again = Document::load(&file)?;
+        fs::remove_file(file)?;
+        assert_eq!(again.workflow, Some(v));
         Ok(())
     }
 }

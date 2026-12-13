@@ -18,6 +18,26 @@ const PANEL: C = C::from_rgb(32, 34, 38);
 const W: f32 = 214.;
 const H: f32 = 116.;
 
+fn tint(kind: &str) -> C {
+    match kind {
+        "KSampler" | "KSamplerAdvanced" => C::from_rgb(113, 170, 248),
+        "FaceDetailer" | "EyeDetailer" => C::from_rgb(101, 207, 181),
+        "CLIPTextEncode" => C::from_rgb(247, 187, 97),
+        "SaveImage" | "SaveImageAdvanced" | "ImageUpscaleWithModel" => C::from_rgb(136, 183, 212),
+        "LoraLoader" | "CheckpointLoaderSimple" | "AnimaBoosterLoader" => {
+            C::from_rgb(184, 142, 233)
+        }
+        _ => C::from_rgb(148, 155, 168),
+    }
+}
+fn default_focus(graph: &Graph) -> HashSet<usize> {
+    graph
+        .nodes
+        .iter()
+        .position(|n| n.kind == "KSampler")
+        .into_iter()
+        .collect()
+}
 pub fn example() -> Result<Document> {
     Document::from_json(json!({
         "canvas":{"class_type":"EmptyImage","inputs":{"width":512,"height":512,"batch_size":1,"color":1661563}},
@@ -78,6 +98,8 @@ pub struct App {
     frames: Vec<f64>,
     paint: Vec<f64>,
     visible: usize,
+    min_visible: usize,
+    started: bool,
     expanded: Option<String>,
     error: Option<String>,
 }
@@ -100,6 +122,7 @@ impl App {
         cc.egui_ctx.set_style(style);
         let graph = doc.graph()?;
         let net = client::start(port, Some(cc.egui_ctx.clone()))?;
+        let selected = default_focus(&graph);
         Ok(Self {
             doc,
             graph,
@@ -113,7 +136,7 @@ impl App {
             history: vec![],
             log: VecDeque::new(),
             search: String::new(),
-            selected: HashSet::new(),
+            selected,
             origin: Vec2::ZERO,
             zoom: 1.,
             fit: true,
@@ -130,6 +153,8 @@ impl App {
             frames: vec![],
             paint: vec![],
             visible: 0,
+            min_visible: usize::MAX,
+            started: false,
             expanded: None,
             error: None,
         })
@@ -150,7 +175,7 @@ impl App {
             Ok((g, d)) => {
                 self.graph = g;
                 self.doc = d;
-                self.selected.clear();
+                self.selected = default_focus(&self.graph);
                 self.undo.clear();
                 self.redo.clear();
                 self.drag.clear();
@@ -298,7 +323,12 @@ impl App {
         egui::TopBottomPanel::top("toolbar").show(ctx,|ui|{
             ui.add_space(5.);
             ui.horizontal(|ui|{
-                ui.label(RichText::new("◈  BLACKWELL").strong().size(15.));
+                let (logo,_)=ui.allocate_exact_size(vec2(21.,22.),egui::Sense::hover());
+                for i in 0..3{
+                    let p=logo.min+vec2(2.,(i*7+2) as f32);
+                    ui.painter().line_segment([p,p+vec2(if i==1{12.}else{17.},0.)],Stroke::new(3.0_f32,BLUE));
+                }
+                ui.label(RichText::new("BLACKWELL").strong().size(15.));
                 ui.label(RichText::new("NATIVE").small().color(BLUE));ui.separator();
                 if (ui.button("Open").clicked()||shortcut(egui::Key::O)) && let Some(p)=rfd::FileDialog::new().add_filter("Workflow",&["json","png"]).pick_file(){self.load(&p)}
                 if self.doc.workflow.is_some()&&ui.button("Save copy").clicked(){self.save(false)}
@@ -326,6 +356,42 @@ impl App {
             .width_range(174.0..=360.)
             .show(ctx, |ui| {
                 ui.add_space(8.);
+                ui.horizontal(|ui| {
+                    ui.strong("Workflow");
+                    ui.weak(format!("{} nodes", self.graph.nodes.len()));
+                });
+                egui::ScrollArea::vertical()
+                    .id_salt("workflow-navigation")
+                    .max_height(if self.online {
+                        ui.available_height() * 0.36
+                    } else {
+                        ui.available_height() * 0.72
+                    })
+                    .show_rows(ui, 20., self.graph.nodes.len(), |ui, rows| {
+                        for i in rows {
+                            let node = &self.graph.nodes[i];
+                            ui.horizontal(|ui| {
+                                let (dot, _) =
+                                    ui.allocate_exact_size(vec2(10., 16.), egui::Sense::hover());
+                                ui.painter()
+                                    .circle_filled(dot.center(), 3., tint(&node.kind));
+                                let label = format!("{}   #{}", node.kind, node.id);
+                                if ui
+                                    .add(
+                                        egui::Button::new(label)
+                                            .selected(self.selected.contains(&i))
+                                            .frame(self.selected.contains(&i))
+                                            .truncate(),
+                                    )
+                                    .clicked()
+                                {
+                                    self.selected.clear();
+                                    self.selected.insert(i);
+                                }
+                            });
+                        }
+                    });
+                ui.separator();
                 ui.horizontal(|ui| {
                     ui.strong("Node library");
                     ui.weak(self.names.len().to_string());
@@ -362,6 +428,13 @@ impl App {
                             }
                         });
                     ui.separator();
+                }
+                if !self.online {
+                    ui.label(
+                        RichText::new("Connect to load the node catalog.")
+                            .size(12.)
+                            .color(MUTED),
+                    );
                 }
                 let term = self.search.to_lowercase();
                 let names: Vec<_> = self
@@ -495,10 +568,10 @@ impl App {
                                     if ui.add(egui::DragValue::new(&mut n)).changed() {
                                         next = json!(n)
                                     }
-                                } else if let Some(mut n) = v.as_f64() {
-                                    if ui.add(egui::DragValue::new(&mut n).speed(0.01)).changed() {
-                                        next = json!(n)
-                                    }
+                                } else if let Some(mut n) = v.as_f64()
+                                    && ui.add(egui::DragValue::new(&mut n).speed(0.01)).changed()
+                                {
+                                    next = json!(n)
                                 }
                                 if &next != v {
                                     changes.push(Edit::Input(
@@ -684,7 +757,44 @@ impl App {
                 5.,
                 C::from_rgb(68, 71, 79),
             );
-            if z < 0.34 {
+            if z < 0.62 {
+                p.rect_filled(
+                    Rect::from_min_size(r.min, vec2(r.width(), 2.5)),
+                    1.,
+                    tint(&node.kind),
+                );
+                if z >= 0.21 {
+                    let short = match node.kind.as_str() {
+                        "AnimaBoosterLoader" => "Anima",
+                        "CLIPTextEncode" => "CLIP text",
+                        "UltralyticsDetectorProvider" => "Detector",
+                        "LoraLoader" => "LoRA",
+                        "EmptyLatentImage" | "EmptySD3LatentImage" => "Latent",
+                        "SaveImage" | "SaveImageAdvanced" => "Save",
+                        "ImageUpscaleWithModel" => "Upscale",
+                        "UpscaleModelLoader" => "Upscaler",
+                        "FaceDetailer" => "Detailer",
+                        k => k,
+                    };
+                    let chars = ((r.width() - 6.) / 5.7).max(4.) as usize;
+                    let label: String = short.chars().take(chars).collect();
+                    p.text(
+                        r.center() - vec2(0., 4.),
+                        Align2::CENTER_CENTER,
+                        label,
+                        FontId::proportional(10.5),
+                        C::WHITE,
+                    );
+                    if z >= 0.25 {
+                        p.text(
+                            r.center() + vec2(0., 7.5),
+                            Align2::CENTER_CENTER,
+                            format!("#{}", node.id.chars().take(chars).collect::<String>()),
+                            FontId::monospace(9.),
+                            MUTED,
+                        );
+                    }
+                }
                 continue;
             }
             let title = node.kind.chars().take(26).collect::<String>();
@@ -732,9 +842,23 @@ impl App {
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let now = Instant::now();
+        if !self.started {
+            if std::env::var_os("BLACKWELL_IDLE_SAMPLE").is_some() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+            }
+            self.started = true;
+        }
+        let minimized = ctx.input(|i| i.viewport().minimized.unwrap_or(false));
+        self.net.set_previews(self.previews && !minimized);
+        if minimized && self.is_preview {
+            self.texture = None;
+        }
         self.events(ctx);
         if let Some(f) = ctx.input(|i| i.raw.dropped_files.first().and_then(|f| f.path.clone())) {
             self.load(&f)
+        }
+        if !ctx.wants_keyboard_input() && ctx.input(|i| i.key_pressed(egui::Key::F)) {
+            self.fit = true;
         }
         self.header(ctx);
         egui::TopBottomPanel::bottom("status").show(ctx, |ui| {
@@ -759,20 +883,46 @@ impl eframe::App for App {
         if self.bench {
             self.fit = false;
             self.zoom = 0.8;
-            self.origin = vec2(-(((self.frames.len() * 9) % 1800) as f32), -200.);
+            let t = self.frames.len() as f32 / 199.;
+            let distance = t * (self.graph.nodes.len().min(20) as f32 * 200. - 600.);
+            self.origin = vec2(24. - distance, 56.);
         }
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
             .show(ctx, |ui| self.canvas(ui));
+        if self.smoke
+            && let Some(path) = std::env::var_os("BLACKWELL_RENDER_SNAPSHOT")
+        {
+            if self.frames.len() == 2 {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
+            }
+            ctx.input(|i| {
+                for event in &i.events {
+                    if let egui::Event::Screenshot { image, .. } = event
+                        && let Ok(file) = std::fs::File::create_new(&path)
+                    {
+                        let mut encoder =
+                            png::Encoder::new(file, image.width() as u32, image.height() as u32);
+                        encoder.set_color(png::ColorType::Rgba);
+                        let pixels: Vec<_> =
+                            image.pixels.iter().flat_map(|p| p.to_array()).collect();
+                        if let Ok(mut writer) = encoder.write_header() {
+                            let _ = writer.write_image_data(&pixels);
+                        }
+                    }
+                }
+            });
+        }
         if self.bench || self.smoke {
+            self.min_visible = self.min_visible.min(self.visible);
             self.frames.push((now - self.last).as_secs_f64() * 1000.);
             self.last = now;
             self.paint.push(now.elapsed().as_secs_f64() * 1000.);
             if self.frames.len() == if self.bench { 200 } else { 8 } {
                 println!(
-                    "nodes={} visible={} elapsed_ms={} frame_ms={:?} update_ms={:?}",
+                    "nodes={} min_visible={} elapsed_ms={} frame_ms={:?} update_ms={:?}",
                     self.graph.nodes.len(),
-                    self.visible,
+                    self.min_visible,
                     self.first.elapsed().as_millis(),
                     stats(&mut self.frames[4..]),
                     stats(&mut self.paint[4..])

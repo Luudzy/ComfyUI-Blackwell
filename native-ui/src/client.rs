@@ -3,6 +3,7 @@ use eframe::egui;
 use futures_util::StreamExt;
 use reqwest::{Client, Response};
 use serde_json::Value;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::{sync::Arc, time::Duration};
 use tokio::sync::{mpsc, watch};
 use tokio_tungstenite::{connect_async, tungstenite::Message};
@@ -24,7 +25,13 @@ pub enum Event {
     Notice(String),
     Error(String),
 }
+impl Channel {
+    pub fn set_previews(&self, enabled: bool) {
+        self.live.store(enabled, Ordering::Relaxed)
+    }
+}
 pub struct Channel {
+    live: Arc<AtomicBool>,
     pub id: String,
     pub commands: mpsc::Sender<Command>,
     pub events: mpsc::Receiver<Event>,
@@ -32,13 +39,14 @@ pub struct Channel {
     pub preview: watch::Receiver<Option<(String, Arc<egui::ColorImage>)>>,
 }
 struct Backend {
+    live: Arc<AtomicBool>,
     client: Client,
     base: String,
     id: String,
     events: mpsc::Sender<Event>,
     commands: mpsc::Receiver<Command>,
     progress: watch::Sender<(String, u64, u64)>,
-    raw: watch::Sender<Option<(String, Vec<u8>)>>,
+    raw: watch::Sender<Option<(String, Arc<[u8]>)>>,
     ctx: Option<egui::Context>,
     active: Option<String>,
 }
@@ -56,10 +64,12 @@ pub fn start(port: u16, ctx: Option<egui::Context>) -> Result<Channel> {
     let (tx, events) = mpsc::channel(64);
     let (commands, rx) = mpsc::channel(4);
     let (p, progress) = watch::channel((String::new(), 0, 0));
-    let (raw, mut source) = watch::channel::<Option<(String, Vec<u8>)>>(None);
+    let (raw, mut source) = watch::channel::<Option<(String, Arc<[u8]>)>>(None);
     let (frame, preview) = watch::channel(None);
     let id = uuid::Uuid::new_v4().to_string();
+    let live = Arc::new(AtomicBool::new(true));
     let mut backend = Backend {
+        live: live.clone(),
         client,
         base: format!("http://127.0.0.1:{port}"),
         id: id.clone(),
@@ -94,6 +104,7 @@ pub fn start(port: u16, ctx: Option<egui::Context>) -> Result<Channel> {
         }
     });
     Ok(Channel {
+        live,
         id,
         commands,
         events,
@@ -113,7 +124,7 @@ async fn bytes(response: Response, cap: usize) -> Result<Vec<u8>> {
     }
     Ok(out)
 }
-fn decode(data: Vec<u8>, max: u32) -> Result<egui::ColorImage> {
+fn decode(data: impl AsRef<[u8]>, max: u32) -> Result<egui::ColorImage> {
     let mut r = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format()?;
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(8192);
@@ -308,8 +319,8 @@ impl Backend {
                 m=ws.next()=>match m.ok_or("WebSocket ended")?? {
                     Message::Close(_)=>return Err("WebSocket closed".into()),
                     Message::Binary(b)=>{
-                        if let Some(id)=&self.active && let Some(data)=preview_bytes(&b,id){
-                            self.raw.send_replace(Some((id.clone(),data.to_vec())));
+                        if self.live.load(Ordering::Relaxed) && let Some(id)=&self.active && let Some(data)=preview_bytes(&b,id){
+                            self.raw.send_replace(Some((id.clone(),Arc::from(data))));
                         }
                     }
                     Message::Text(t)=>{
