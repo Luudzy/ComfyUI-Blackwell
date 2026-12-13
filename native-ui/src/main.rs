@@ -7,7 +7,13 @@ use eframe::egui;
 use std::{path::PathBuf, time::Duration};
 use workflow::{Document, Result};
 
-async fn probe(port: u16, doc: &mut Document, submit: bool, cancel: bool) -> Result<()> {
+async fn probe(
+    port: u16,
+    doc: &mut Document,
+    submit: bool,
+    cancel: bool,
+    export: Option<PathBuf>,
+) -> Result<()> {
     let mut channel = client::start(port, None)?;
     let mut completed = false;
     let mut queued = false;
@@ -34,6 +40,10 @@ async fn probe(port: u16, doc: &mut Document, submit: bool, cancel: bool) -> Res
                             .and_then(serde_json::Value::as_object)
                             .map_or(0, |n| n.len())
                     );
+                }
+                if let Some(path) = export.as_deref() {
+                    doc.export(path, true)?;
+                    return Ok(());
                 }
                 let nodes = v.as_object().ok_or("Invalid node metadata")?;
                 println!(
@@ -109,6 +119,7 @@ fn main() -> Result<()> {
     let mut file = None;
     let mut bench = None;
     let mut cancel = false;
+    let mut export = None;
     while let Some(a) = args.next() {
         match a.to_str() {
             Some("--port") => {
@@ -121,6 +132,9 @@ fn main() -> Result<()> {
             }
             Some("--workflow") => file = Some(PathBuf::from(args.next().ok_or("missing file")?)),
             Some("--probe") => check = true,
+            Some("--export-api") => {
+                export = Some(PathBuf::from(args.next().ok_or("missing output")?))
+            }
             Some("--enqueue") => submit = true,
             Some("--smoke") => smoke = true,
             Some("--cancel") => cancel = true,
@@ -140,6 +154,9 @@ fn main() -> Result<()> {
                 );
             }
         }
+    }
+    if export.is_some() && (!check || file.is_none() || submit || bench.is_some()) {
+        return Err("--export-api requires --probe --workflow without --enqueue or --bench".into());
     }
     if cancel && !submit {
         return Err("--cancel only targets a new --enqueue job".into());
@@ -162,7 +179,7 @@ fn main() -> Result<()> {
         return rt.block_on(async {
             tokio::time::timeout(
                 Duration::from_secs(480),
-                probe(port, &mut doc, submit, cancel),
+                probe(port, &mut doc, submit, cancel, export),
             )
             .await?
         });

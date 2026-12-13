@@ -86,7 +86,40 @@ NODE_CLASS_MAPPINGS = {"BlackwellProbeDelay": ProbeDelay}
 """
 
 
-def check(backend, exe, idle=False, extensions=False, cancellation=False):
+def verify_fixture(exe, base, port, fixture):
+    # Reconstruct a UI fixture from the known benchmark schema. No model execution.
+    api = json.loads(fixture.read_bytes())
+    ui = {"nodes": [], "links": [], "version": 0.4}
+    for i, (key, node) in enumerate(reversed(api.items())):
+        inputs, values = [], []
+        for name, v in node["inputs"].items():
+            if isinstance(v, list):
+                link = len(ui["links"]) + 1
+                ui["links"].append([link, v[0], v[1], key, len(inputs), "*"])
+                inputs.append({"name": name, "link": link})
+            elif name == "format.compression_level":
+                values.insert(-1, v)
+            else:
+                values.append(v)
+                if name == "seed":
+                    values.append("fixed")
+        ui["nodes"].append({"id": key, "type": node["class_type"], "inputs": inputs,
+                            "pos": [i * 250, 100], "widgets_values": values})
+    src, dst = base / "benchmark.json", base / "compiled.json"
+    src.write_text(json.dumps(ui))
+    probe = subprocess.run([exe, "--port", str(port), "--workflow", src, "--probe", "--export-api", dst],
+                           capture_output=True, text=True, timeout=40)
+    if probe.returncode:
+        raise RuntimeError(probe.stderr or "Failed to compile benchmark")
+    compiled = json.loads(dst.read_bytes())
+    if compiled != api:
+        raise ValueError(f"Changed benchmark nodes {[k for k, v in api.items() if compiled.get(k) != v]}")
+    print(f"Equal synthetic benchmark graph, {len(api)} nodes, reversed node order, no generation")
+    src.unlink()
+    dst.unlink()
+
+
+def check(backend, exe, idle=False, extensions=False, cancellation=False, fixtures=(), parallel_png=False):
     with socket.socket() as test:
         test.bind(("127.0.0.1", 0))
         port = test.getsockname()[1]
@@ -102,12 +135,21 @@ def check(backend, exe, idle=False, extensions=False, cancellation=False):
         cmd = [sys.executable, "-B", "-u", str(backend / "main.py"), "--cpu", "--cache-none", "--offline", "--disable-all-custom-nodes",
                "--disable-auto-launch", "--listen", "127.0.0.1", "--port", str(port), "--base-directory", tmp,
                "--user-directory", str(base / "user")]
+        env = dict(os.environ, CUDA_VISIBLE_DEVICES="")
         if extensions:
             extra = base / "extensions.yaml"
             extra.write_text(f"local:\n  custom_nodes: {(backend / 'custom_nodes').as_posix()}\n")
             cmd.extend(["--extra-model-paths-config", str(extra), "--whitelist-custom-nodes",
                         "ANIMA_BOOSTER", "comfyui-impact-pack", "comfyui-impact-subpack",
                         "blackwell_pcache", "blackwell_sage3_exp"])
+        if parallel_png:
+            if not extensions:
+                raise ValueError("The benchmark extension needs --extensions")
+            tools = backend / "benchmarks" / "blackwell"
+            with extra.open("a") as file:
+                file.write(f"experimental:\n  custom_nodes: {(tools / 'experimental_nodes').as_posix()}\n")
+            env.update(PYTHONPATH=str(tools), BLACKWELL_PNG_PROBE="4")
+            cmd.append("blackwell_v2")
         if cancellation:
             fixture = base / "custom_nodes" / "blackwell_probe_delay"
             fixture.mkdir()
@@ -117,7 +159,7 @@ def check(backend, exe, idle=False, extensions=False, cancellation=False):
             cmd.append(fixture.name)
         with (base / "backend.log").open("wb") as log:
             server = psutil.Popen(cmd, cwd=tmp, stdout=log, stderr=subprocess.STDOUT,
-                                  env=dict(os.environ, CUDA_VISIBLE_DEVICES="", YOLO_CONFIG_DIR=str(base / "yolo")))
+                                  env=dict(env, CUDA_VISIBLE_DEVICES="", YOLO_CONFIG_DIR=str(base / "yolo")))
         try:
             for _ in range(100):
                 if server.poll() is not None:
@@ -137,6 +179,8 @@ def check(backend, exe, idle=False, extensions=False, cancellation=False):
                       "ImageUpscaleWithModel"} or "blackwell" in k.lower()), flush=True)
                 print("extension import failures", [line.split("/")[-1].split("\\")[-1] for line in
                       (base / "backend.log").read_text(errors="replace").splitlines() if "(IMPORT FAILED)" in line])
+            for fixture in fixtures:
+                verify_fixture(exe, base, port, fixture)
             if idle:
                 subprocess.run(["pwsh", "-NoProfile", "-File", str(Path(__file__).with_name("idle.ps1")),
                                 "-Port", str(port), "-Scratch", str(base), "-Backend", str(backend),
@@ -159,16 +203,28 @@ def check(backend, exe, idle=False, extensions=False, cancellation=False):
                 "groups": [], "links": [[2, "wire", 0, "save", 0, "IMAGE"],
                                         [91, "first", 0, "wire", 0, "IMAGE"]],
                 "extra": {"test-extension": {"preserve": [False, 77, "unknown"]}}}
-            for i in range(4):
+            for i in range(8):
                 if i == 2:
                     path = base / "workflow.json"
+                    path.write_text(json.dumps(ui))
+                if i in (4, 6):
+                    opts = ["NativeProbe", "png", "8-bit", "sRGB"]
+                    if i == 6:
+                        opts.append(1)
+                    ui["nodes"][0].update(type="SaveImageAdvanced", widgets_values=[*opts, "auto"])
+                    graph["save"] = {"class_type": "SaveImageAdvanced", "inputs": {
+                        "images": ["first", 0], "filename_prefix": "NativeProbe", "format": "png",
+                        "format.bit_depth": "8-bit", "format.input_color_space": "sRGB", "format.channels": "auto"}}
+                    if i == 6:
+                        graph["save"]["inputs"]["format.compression_level"] = 1
+                    path = base / f"advanced{i}.json"
                     path.write_text(json.dumps(ui))
                 res = subprocess.run([exe, "--port", str(port), "--workflow", path, "--probe", "--enqueue"],
                                      capture_output=True, text=True, timeout=40)
                 print(res.stdout, flush=True)
                 if res.returncode or "success=true" not in res.stdout or "result=384x256" not in res.stdout or "queue=" not in res.stdout:
                     raise RuntimeError(res.stderr or "Missing client evidence")
-                images = sorted((base / "output").glob("*.png"))
+                images = sorted((base / "output").glob("*.png"), key=lambda p: p.stat().st_mtime_ns)
                 assert len(images) == i + 1
                 path = images[-1]
                 with Image.open(path) as im:
@@ -176,6 +232,11 @@ def check(backend, exe, idle=False, extensions=False, cancellation=False):
                     if i >= 2:
                         assert json.loads(im.info["workflow"]) == ui
                     im.load()
+            if parallel_png:
+                lines = (base / "backend.log").read_text(errors="replace")
+                if lines.count("Blackwell PNG stripes=4 size=384x256") != 2 or "Blackwell PNG fallback" in lines:
+                    raise RuntimeError("Missing parallel encoder dispatch")
+                print("Verified two parallel PNG saves and six unmodified saves")
             print("API and UI -> backend -> PNG -> client -> backend verified")
         finally:
             if server.poll() is None:
@@ -196,5 +257,7 @@ if __name__ == "__main__":
     parser.add_argument("--idle", action="store_true")
     parser.add_argument("--extensions", action="store_true")
     parser.add_argument("--cancellation", action="store_true")
+    parser.add_argument("--fixture", type=Path, action="append", default=[])
+    parser.add_argument("--parallel-png", action="store_true")
     args = parser.parse_args()
-    check(args.backend.resolve(), args.exe.resolve(), args.idle, args.extensions, args.cancellation)
+    check(args.backend.resolve(), args.exe.resolve(), args.idle, args.extensions, args.cancellation, args.fixture, args.parallel_png)

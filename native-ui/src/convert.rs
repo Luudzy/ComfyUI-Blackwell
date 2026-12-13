@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 // Slots are from the installed frontend's widget serialization, independent of node IDs.
 // Unrecognized layouts continue to use the original UI.
-fn widgets(kind: &str) -> Option<&'static [&'static str]> {
+fn widgets(kind: &str, count: usize) -> Option<&'static [&'static str]> {
     Some(match kind {
         "EmptyImage" => &["width", "height", "batch_size", "color"],
         "EmptyLatentImage" | "EmptySD3LatentImage" => &["width", "height", "batch_size"],
@@ -26,7 +26,76 @@ fn widgets(kind: &str) -> Option<&'static [&'static str]> {
         ],
         "CLIPTextEncode" => &["text"],
         "LoraLoader" => &["lora_name", "strength_model", "strength_clip"],
-        "UpscaleModelLoader" => &["model_name"],
+        "UpscaleModelLoader" | "UltralyticsDetectorProvider" => &["model_name"],
+        "SAMLoader" => &["model_name", "device_mode"],
+        "AnimaBoosterLoader" => &["model_name", "sage_attention", "torch_compile"],
+        "AnimaTeaCache" => &[
+            "threshold",
+            "teacache_version",
+            "adaptive_mode",
+            "early_steps_factor",
+            "late_steps_factor",
+            "start_percent",
+            "end_percent",
+            "cache_device",
+        ],
+        "BlackwellPredictiveStepCache" if count == 4 => {
+            &["threshold", "mode", "early_factor", "late_factor"]
+        }
+        "BlackwellPredictiveStepCache" => &[
+            "threshold",
+            "mode",
+            "early_factor",
+            "late_factor",
+            "budget",
+            "telemetry",
+        ],
+        "FaceDetailer" => &[
+            "guide_size",
+            "guide_size_for",
+            "max_size",
+            "seed",
+            "@after",
+            "steps",
+            "cfg",
+            "sampler_name",
+            "scheduler",
+            "denoise",
+            "feather",
+            "noise_mask",
+            "force_inpaint",
+            "bbox_threshold",
+            "bbox_dilation",
+            "bbox_crop_factor",
+            "sam_detection_hint",
+            "sam_dilation",
+            "sam_threshold",
+            "sam_bbox_expansion",
+            "sam_mask_hint_threshold",
+            "sam_mask_hint_use_negative",
+            "drop_size",
+            "wildcard",
+            "cycle",
+            "inpaint_model",
+            "noise_mask_feather",
+            "tiled_encode",
+            "tiled_decode",
+        ],
+        "SaveImageAdvanced" if count == 5 => &[
+            "filename_prefix",
+            "format",
+            "format.bit_depth",
+            "format.input_color_space",
+            "format.channels",
+        ],
+        "SaveImageAdvanced" => &[
+            "filename_prefix",
+            "format",
+            "format.bit_depth",
+            "format.input_color_space",
+            "format.compression_level",
+            "format.channels",
+        ],
         "VAEDecode"
         | "VAEEncode"
         | "ImageUpscaleWithModel"
@@ -92,8 +161,6 @@ pub fn prompt(w: &Value, catalog: &Value) -> Result<Value> {
         if kind == "Reroute" {
             continue;
         }
-        let names = widgets(kind)
-            .ok_or_else(|| format!("{kind} needs its original widget implementation"))?;
         let info = &catalog[kind]["input"];
         let required = info["required"]
             .as_object()
@@ -106,10 +173,47 @@ pub fn prompt(w: &Value, catalog: &Value) -> Result<Value> {
             None | Some(Value::Null) => &[],
             _ => return Err("Unsupported widget encoding".into()),
         };
+        let names = widgets(kind, values.len())
+            .ok_or_else(|| format!("{kind} needs its original widget implementation"))?;
         if names.len() != values.len() {
             return Err(format!("Unexpected {kind} widget count").into());
         }
+        let png = if kind == "SaveImageAdvanced" {
+            if values[1] != "png" {
+                return Err("Only PNG save widgets are supported".into());
+            }
+            Some(
+                required.get("format").ok_or("Missing format")?[1]["options"]
+                    .as_array()
+                    .and_then(|options| options.iter().find(|o| o["key"] == "png"))
+                    .ok_or("Missing PNG options")?,
+            )
+        } else {
+            None
+        };
         for (&name, value) in names.iter().zip(values) {
+            if let Some(sub) = name.strip_prefix("format.") {
+                let schema = &png.ok_or("Missing dynamic schema")?["inputs"];
+                let field = schema["required"]
+                    .get(sub)
+                    .or_else(|| schema["optional"].get(sub))
+                    .ok_or("Unsupported PNG option")?;
+                let valid = match field[0].as_str() {
+                    Some("INT") => value.as_i64().is_some_and(|v| (-1..=9).contains(&v)),
+                    Some("COMBO") => field[1]["options"]
+                        .as_array()
+                        .is_some_and(|options| options.contains(value)),
+                    _ => false,
+                };
+                if !valid {
+                    return Err(format!("Invalid PNG widget {name}").into());
+                }
+                inputs[name] = value.clone();
+                continue;
+            }
+            if name == "wildcard" && value != "" {
+                return Err("Dynamic FaceDetailer wildcards require the original frontend".into());
+            }
             if name == "@after" {
                 if value != "fixed" {
                     return Err("Changing seeds require the original frontend".into());

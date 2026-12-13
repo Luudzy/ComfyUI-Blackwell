@@ -35,3 +35,7 @@ Run probe_events.py in native-ui with the backend venv after building the debug 
 ### Live cancellation
 
 Run `probe_backend.py <backend-path> --cancellation` from native-ui. A temporary CPU-only delay node accepts interruption. The client cancelled its running job, then removed its pending job while an unrelated running prompt completed successfully. Queue, history and four subsequent 384×256 PNG outputs verified normal recovery. This does not test kernel interruption during CUDA work.
+
+### Benchmark graph conversion and Save Image Advanced
+
+Use `blackwell-native --port 8188 --probe --workflow input.json --export-api new.json` for a local catalog-backed export. This command does not queue a job and refuses an existing output path. The CLI rejects combining export with enqueue. In addition to the standard nodes, the converter accepts the tested Anima Booster loader, AnimaTeaCache, SAMLoader, UltralyticsDetectorProvider, fixed FaceDetailer and two SaveImageAdvanced PNG layouts. A non-empty wildcard or changing seed still requires the original UI. The cache node's two widget layouts are recognized but have no live generation test. Results are recorded in NATIVE-UI-BENCHMARKS.md.
