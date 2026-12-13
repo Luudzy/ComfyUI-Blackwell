@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 
 // Slots are from the installed frontend's widget serialization, independent of node IDs.
 // Unrecognized layouts continue to use the original UI.
-fn widgets(kind: &str, count: usize) -> Option<&'static [&'static str]> {
+pub(crate) fn widgets(kind: &str, count: usize) -> Option<&'static [&'static str]> {
     Some(match kind {
         "EmptyImage" => &["width", "height", "batch_size", "color"],
         "EmptyLatentImage" | "EmptySD3LatentImage" => &["width", "height", "batch_size"],

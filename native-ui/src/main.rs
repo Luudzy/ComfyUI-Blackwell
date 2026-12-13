@@ -1,6 +1,7 @@
 mod app;
 mod client;
 mod convert;
+mod sampling;
 mod workflow;
 use client::{Command, Event};
 use eframe::egui;
@@ -50,6 +51,10 @@ async fn probe(
                             .and_then(serde_json::Value::as_object)
                             .map_or(0, |n| n.len())
                     );
+                }
+                if let Some(steps) = sampling::Steps::detect(doc) {
+                    let [k, f, e] = steps.before;
+                    println!("step_presets={k}/{f}/{e}");
                 }
                 if let Some(path) = export.as_deref() {
                     doc.export(path, true)?;

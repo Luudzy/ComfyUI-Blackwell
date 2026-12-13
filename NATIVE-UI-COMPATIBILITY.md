@@ -26,3 +26,7 @@ Reference environment uses ComfyUI 0.48.0 and frontend 1.61.17. Implemented mean
 Static names only. Anima Booster has one frontend JS file with node registration and drawing hooks. Impact Pack has 15 JS files including widgets, graph loading, connection and execution hooks, event subscriptions and HTTP requests. No JS files were found under the installed Impact Subpack, blackwell_pcache or blackwell_sage3_exp directories. The absence of a local script cannot establish native widget compatibility.
 
 The CPU allowlist catalog confirmed AnimaBoosterLoader, AnimaTeaCache, BlackwellPredictiveStepCache, BlackwellSage3Patch, FaceDetailer, ImageUpscaleWithModel, LoraLoader, SaveImageAdvanced and UltralyticsDetectorProvider. Discovery cannot demonstrate that SageAttention or a cache was dispatched.
+
+### Step presets
+
+Partial. The inspector can update and undo the three fixed-schedule step counts as one edit on the recognized FaceDetailer chain. It declines duplicate detectors, linked steps and unknown widget layouts. Alternate detector filenames, bypasses, random-seed widgets or custom stage logic need the original frontend.

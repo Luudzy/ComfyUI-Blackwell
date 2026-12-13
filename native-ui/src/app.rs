@@ -67,6 +67,7 @@ pub fn synthetic(n: usize) -> Result<Document> {
 enum Edit {
     Move(usize, [f32; 2], [f32; 2]),
     Input(String, String, Value, Value),
+    Schedule(crate::sampling::Steps, [u64; 3]),
 }
 pub struct App {
     doc: Document,
@@ -295,6 +296,9 @@ impl App {
                     let pos = if forward { *b } else { *a };
                     self.graph.nodes[*i].pos = pos;
                     self.doc.move_node(*i, pos)
+                }
+                Edit::Schedule(steps, values) => {
+                    steps.apply(&mut self.doc, if forward { *values } else { steps.before })
                 }
                 Edit::Input(id, k, a, b) => {
                     self.doc.prompt.as_mut().unwrap()[id]["inputs"][k] =
@@ -529,6 +533,28 @@ impl App {
                         );
                     }
                     ui.separator();
+                    if self.active.is_none()
+                        && let Some(steps) = crate::sampling::Steps::detect(&self.doc)
+                    {
+                        let [k, f, e] = steps.before;
+                        ui.strong(format!("Steps   {k} / {f} / {e}"));
+                        ui.weak("KSampler · Face · Eyes");
+                        ui.horizontal_wrapped(|ui| {
+                            for (name, values) in [
+                                ("Reference 30/24/16", crate::sampling::QUALITY),
+                                ("Daily E3 20/16/10", crate::sampling::DAILY),
+                            ] {
+                                if ui
+                                    .add_enabled(steps.before != values, egui::Button::new(name))
+                                    .clicked()
+                                {
+                                    self.record(vec![Edit::Schedule(steps.clone(), values)]);
+                                }
+                            }
+                        });
+                        ui.weak("Changes steps only. Daily can change image details.");
+                        ui.separator();
+                    }
                     ui.strong("Inspector");
                     let mut changes = vec![];
                     if let Some(&i) = self.selected.iter().min() {

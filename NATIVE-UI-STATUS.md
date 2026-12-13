@@ -47,3 +47,9 @@ Ten Rust tests passed. Both API export and submission check the actual output in
 ### Client soak and preview policy
 
 Eleven tests passed along with Clippy, four transport fault/burst cases and 256 CPU saves in the client comparison. Use `probe_backend.py <backend> --soak` to repeat 64 synthetic jobs with a single debug client. The CLI flag --repeat explicitly submits multiple jobs and is restricted to the enqueue probe. Live preview decoding starts at most eight times per second. The final image uses an independent path. These measurements exclude the wgpu window. No comparison to the browser or WebView2 is implied.
+
+### Step selection
+
+Open an API graph or a supported fixed-seed workflow. When the inspector identifies one KSampler, its VAEDecode, a FaceDetailer using face_yolov8m.pt and a second FaceDetailer using eye_yolov8s.pt in this order, it offers Reference 30/24/16 and Daily E3 20/16/10. Each click edits the three step counts together. Undo restores the previous counts. Saving a copy or exporting an API document still requires a new filename. Changing steps does not select the QUALITY or BALANCED runtime, change a seed, alter detector thresholds or enable caching.
+
+The resolver uses the image and detector links and returns no preset for unsupported or ambiguous chains. Mixed UI and API documents must have matching steps and known fixed widget layouts. The two synthetic V5 probes confirmed detection. Fourteen Rust tests passed, including group reversal and synchronization of the UI and API representations. Visual button testing and a full V5 run from this client remain open.

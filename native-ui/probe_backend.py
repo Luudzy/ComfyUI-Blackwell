@@ -113,6 +113,9 @@ def verify_fixture(exe, base, port, fixture):
                            capture_output=True, text=True, timeout=40)
     if probe.returncode:
         raise RuntimeError(probe.stderr or "Failed to compile benchmark")
+    if {v["class_type"] for v in api.values()} >= {"KSampler", "FaceDetailer"}:
+        if "step_presets=" not in probe.stdout:
+            raise RuntimeError("Benchmark schedule was not recognized")
     compiled = json.loads(dst.read_bytes())
     if compiled != api:
         raise ValueError(f"Changed benchmark nodes {[k for k, v in api.items() if compiled.get(k) != v]}")
