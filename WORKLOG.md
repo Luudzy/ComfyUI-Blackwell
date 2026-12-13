@@ -63,3 +63,7 @@ Validated 12 complete native01 rows against server logs, metadata, CRC and decod
 - Scoped blackwell_pcache per sampler, disabled rejected extrapolation with an explicit warning and tested patch changes and interrupted runs.
 - Validated old and new SaveImageAdvanced PNG layouts. Four stripes saved 149 and 153 ms per CPU file on two fixtures including flush and sync. PNG4 remains a benchmark option.
 - 125 focused Python tests passed. Real CPU ComfyUI plus Rust exercised eight jobs, two cancellations and both 18/20-node benchmark graph reconstructions. No concurrent GPU benchmark.
+
+### 2026-12-13 · Native 4× composition
+
+Built and checked a C++ CPU path for the six-tile fixture. The median on precomputed channels-last tiles fell from 314 to 29 ms with substantial variance and a competing graphics load. NCHW fell from 144 to 91 ms. No end-to-end claim. 131 tests passed with BLACKWELL_TEST_BLEND=1.

@@ -122,3 +122,18 @@ CPU-only [stage screen](benchmarks/blackwell/results/v3_png_stripes.json) with t
 The actual CPU backend and Rust client exercised two 384 × 256 parallel outputs and six standard outputs. The test checked the explicit dispatch log, original prompt, embedded workflow when present and successful decode. A future full GPU run can use paired_v2.py png01 --daily --profiles PNG1 PNG4 --seeds 70300 70301 70302 and native_report.py .blackwell-runs/v3/png01 --png-stripes. Do not count this estimate as a measured end-to-end gain.
 
 The daily converter also recognizes the previous five PNG widgets and the six-field layout with compression before channels. Both reject ambiguous combinations. Existing measured graphs specify their saved format directly.
+
+## C++ composition of 4× upscaler tiles
+
+The initial CPU probe found about 300 ms of composition for six precomputed channels-last tiles, then roughly 22 ms for the final clamp. This justified a native experiment independent of RRDB convolution. The BLEND profile compiles rrdb_blend.cpp locally with clang++ in an isolated server working directory. Timed startup is recorded separately. PyTorch still runs the upscaler and its original memory management, autocast, per-tile inference and final clamp. The specialized path accepts the 1 × 3 × 1216 × 832 source, 512 tiles with 32 overlap, factor 4, three channels and CPU output only. Other configurations keep the original tiler.
+
+The C++ routine writes into the original planar float32 output layout. It uses the same row-major addition order and postpones normalization until a pixel's last contribution. Linear ramps at the two adjoining edges always sum to 129/128. At four-way intersections the corresponding factors multiply exactly in binary. The kernel allocates neither the mask nor the 61.75 MiB full-frame divisor. Fused multiply-add contraction is disabled to preserve rounding.
+
+[CPU timings](benchmarks/blackwell/results/v3_blend.json) use six deterministic, independently populated RGB tiles with seed 78613, two Torch threads, below-normal priority and an external graphics load. Six AB/BA pairs, discard the first. No neural inference, PCIe transfer, clamp or PNG in this timer. Native timings include any necessary rearrangement of the CPU input.
+
+| CPU tile layout | Original median | C++ median | C++ warm range |
+|---|---:|---:|---:|
+| Channels last | 314.402 ms | 29.445 ms | 26.124–91.134 ms |
+| NCHW | 143.744 ms | 91.015 ms | 82.790–97.036 ms |
+
+Every comparison matched all 48,562,176 float32 values bit for bit. A second full-frame test with forced conflicting borders and corner intersections also matched, including the six progress updates. These are E0 CPU fixtures. Measure the actual layout and transfer costs before claiming a change to RRDB or the full workflow. Use paired_v2.py compose01 --daily --profiles PNG1 BLEND --seeds 70300 70301 70302 and native_report.py .blackwell-runs/v3/compose01 --blend. The report requires the C++ dispatch marker on every prompt. No binary ships with the source.

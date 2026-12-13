@@ -1,0 +1,72 @@
+{
+  "build": {
+    "source_sha256": "a2573a3d133328e08a77cbcb32d3719be366eb146b1ca61703447d0293aa4893",
+    "flags": [
+      "-std=c++17",
+      "-O3",
+      "-ffp-contract=off",
+      "-march=native",
+      "-fuse-ld=lld",
+      "-shared"
+    ],
+    "compiler": "clang version 23.1.5 (https://github.com/llvm/llvm-project 392dfff97d29b59d77e5cac6d4b6ef2585fe7117)"
+  },
+  "torch": "2.12.1+cu130",
+  "threads": 2,
+  "cases": [
+    {
+      "layout": "channels_last",
+      "bit_exact": true,
+      "channels": 48562176,
+      "seconds": {
+        "torch": [
+          0.310558,
+          0.29309,
+          0.302477,
+          0.355893,
+          0.314402,
+          0.32838
+        ],
+        "cpp": [
+          0.080378,
+          0.091134,
+          0.081489,
+          0.026124,
+          0.029445,
+          0.029208
+        ]
+      },
+      "median_s": {
+        "torch": 0.314402,
+        "cpp": 0.029445
+      }
+    },
+    {
+      "layout": "nchw",
+      "bit_exact": true,
+      "channels": 48562176,
+      "seconds": {
+        "torch": [
+          0.170175,
+          0.160638,
+          0.142284,
+          0.143744,
+          0.13701,
+          0.145984
+        ],
+        "cpp": [
+          0.138981,
+          0.097036,
+          0.091015,
+          0.086168,
+          0.08279,
+          0.091721
+        ]
+      },
+      "median_s": {
+        "torch": 0.143744,
+        "cpp": 0.091015
+      }
+    }
+  ]
+}

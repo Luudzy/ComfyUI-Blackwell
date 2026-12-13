@@ -45,4 +45,7 @@ async def comfy_entrypoint():
 
         images = sys.modules[NODE_CLASS_MAPPINGS["SaveImageAdvanced"].__module__]
         images._encode_image = benchmark_encoder(images)
+    if os.environ.get("BLACKWELL_BLEND_PROBE") == "1":
+        from rrdb_blend import install
+        install()
     return BenchmarkExtension()

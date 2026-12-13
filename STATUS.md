@@ -153,3 +153,5 @@ The experimental 20/16/10 pilot reached 26.073 s median for two seeds with one f
 ### CPU and workflow verification
 
 The 125-test suite covers the revised sampler cache, dynamic PNG options and parallel DEFLATE. The isolated CPU benchmark saved about 0.15 s per PNG with four stripes. The actual backend dispatched the encoder twice in an eight-output Rust probe. No change to production profile defaults. The 30/24/16 comparison and managed TensorRT run still require exclusive GPU access.
+
+The new BLEND experiment compiles C++ and passed full-resolution CPU tests for random tiles and manipulated overlap regions. Both layouts matched the reference bit for bit. 131 tests passed with the native test enabled. BLEND has no full GPU run yet.

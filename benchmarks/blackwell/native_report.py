@@ -28,7 +28,7 @@ def deltas(left, right):
 def compare(path, reference, candidate):
     a, refs, _ = load(path / reference)
     b, rows, _ = load(path / candidate)
-    if reference == "PNG1" and candidate == "PNG4":
+    if reference == "PNG1" and candidate in ("PNG4", "BLEND"):
         require(b["40"]["inputs"]["format.compression_level"] == 1, "PNG level")
     elif candidate == "PNG1":
         require(b["40"]["inputs"].pop("format.compression_level") == 1, "PNG level")
@@ -57,9 +57,15 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("folder", type=Path)
     p.add_argument("--trt", choices=("TRT_KF", "TRT_STREAM"), default="TRT_KF")
-    p.add_argument("--png-stripes", action="store_true")
+    output = p.add_mutually_exclusive_group()
+    output.add_argument("--png-stripes", action="store_true")
+    output.add_argument("--blend", action="store_true")
     args = p.parse_args()
     root = args.folder
+    if args.blend:
+        print(json.dumps(dict(build=json.loads((root / "BLEND" / "blend.json").read_bytes()),
+                              merge=compare(root, "PNG1", "BLEND")), indent=2))
+        raise SystemExit
     if args.png_stripes:
         print(json.dumps(compare(root, "PNG1", "PNG4"), indent=2))
         raise SystemExit
