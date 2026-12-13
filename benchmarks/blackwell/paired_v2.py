@@ -108,7 +108,7 @@ async def monitor(device, folder, guard):
         await asyncio.sleep(1)
 
 
-async def batch(folder, profile, graph, seeds, portable, instrument=False, compare=None):
+async def batch(folder, profile, graph, seeds, portable, instrument=False, compare=None, *, client_check=None):
     root = portable / "ComfyUI" if profile == "PORTABLE" else ROOT
     python = portable / "python_embeded" / "python.exe" if profile == "PORTABLE" else Path(sys.executable)
     for sub in ("user", "input", "custom_nodes", "output"):
@@ -168,6 +168,9 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False, compa
         else:
             raise TimeoutError(str(log))
         (folder / "system.json").write_text(json.dumps(stats))
+        if client_check is not None:
+            # Use a separate output contract. External clients provide no per-node WS timings.
+            return await client_check(URL, folder, graph, seeds, log)
         base = graph
         jobs = plan(seeds, compare) if compare else [(None, seed) for seed in seeds]
         if profile == "PROTECTED":
@@ -248,19 +251,22 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False, compa
             proc.wait(timeout=10)
 
 
-async def main(args):
+async def main(args, *, client_check=None):
     require(subprocess.check_output(["git", "-C", ROOT, "branch", "--show-current"]).strip() == b"blackwell-dev", "branch")
     with Guard() as guard:
         guard.measure_desktop()
         guard.check()
         nv.nvmlInit()
         try:
-            await run_profiles(args, guard)
+            await run_profiles(args, guard, client_check=client_check)
         finally:
             nv.nvmlShutdown()
 
 
-async def run_profiles(args, guard):
+async def run_profiles(args, guard, *, client_check=None):
+    if client_check is not None:
+        require(args.profiles == ["PNG1"] and args.daily and not args.instrument and not args.compare,
+                "client integration uses the isolated daily PNG1 fixture")
     device = nv.nvmlDeviceGetHandleByIndex(0)
     require(nv.nvmlDeviceGetCudaComputeCapability(device) == (12, 0), "expected SM120")
     require(len(set(args.seeds)) == len(args.seeds) and len(args.seeds) > 1, "warmup plus unique seeds required")
@@ -289,7 +295,8 @@ async def run_profiles(args, guard):
             graph = workflow(args.source, profile, args.loras, steps, args.sampler)
             (dest / "graph.json").write_text(json.dumps(graph))
             watcher = asyncio.create_task(monitor(device, dest, guard))
-            task = asyncio.create_task(batch(dest, profile, graph, args.seeds, args.portable, args.instrument, args.compare))
+            task = asyncio.create_task(batch(dest, profile, graph, args.seeds, args.portable, args.instrument,
+                                             args.compare, client_check=client_check))
             done, pending = await asyncio.wait((watcher, task), return_when=asyncio.FIRST_COMPLETED)
             for job in pending:
                 job.cancel()
