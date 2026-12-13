@@ -151,7 +151,7 @@ impl Document {
         Ok(req)
     }
 
-    fn check_conditioning(&self) -> Result<()> {
+    pub(crate) fn check_conditioning(&self) -> Result<()> {
         let api = self.project(false)?;
         for edge in &api.edges {
             if matches!(edge.slot.as_str(), "positive" | "negative") {

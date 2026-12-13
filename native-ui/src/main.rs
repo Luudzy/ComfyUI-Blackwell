@@ -1,6 +1,7 @@
 mod app;
 mod client;
 mod convert;
+mod engine;
 mod sampling;
 mod widget;
 mod workflow;
@@ -158,6 +159,8 @@ fn main() -> Result<()> {
     let mut args = std::env::args_os().skip(1);
     let (mut port, mut submit, mut check, mut smoke) = (8188u16, false, false, false);
     let mut file = None;
+    let mut sd_port = None;
+    let mut sd_output = None;
     let mut bench = None;
     let mut cancel = false;
     let mut export = None;
@@ -172,6 +175,18 @@ fn main() -> Result<()> {
                     .to_str()
                     .ok_or("port")?
                     .parse()?
+            }
+            Some("--sd-port") => {
+                sd_port = Some(
+                    args.next()
+                        .ok_or("missing sd-server port")?
+                        .to_str()
+                        .ok_or("invalid port")?
+                        .parse::<u16>()?,
+                )
+            }
+            Some("--sd-output") => {
+                sd_output = Some(PathBuf::from(args.next().ok_or("missing destination")?))
             }
             Some("--workflow") => file = Some(PathBuf::from(args.next().ok_or("missing file")?)),
             Some("--probe") => check = true,
@@ -231,6 +246,21 @@ fn main() -> Result<()> {
     if submit && (!check || file.is_none()) {
         return Err("--enqueue requires --probe --workflow PATH".into());
     }
+    if (sd_port.is_some()
+        && (sd_port == Some(0)
+            || sd_port == Some(port)
+            || bench.is_some()
+            || smoke
+            || cancel
+            || !edits.is_empty()
+            || export.is_some()
+            || repeat != 1))
+        || (sd_output.is_some() && (!check || !submit || sd_port.is_none()))
+        || (check && sd_port.is_some() && sd_output.is_none())
+    {
+        return Err("Use --sd-port N for the optional base render. Headless use requires --probe --workflow API.json --enqueue --sd-output NEW.png".into());
+    }
+    let engine = sd_port.map_or(engine::Engine::Comfy, engine::Engine::NativeBase);
     let mut doc = if let Some(count) = bench {
         app::synthetic(count)?
     } else if let Some(f) = file {
@@ -242,6 +272,12 @@ fn main() -> Result<()> {
         .worker_threads(2)
         .enable_all()
         .build()?;
+    if let Some(path) = sd_output {
+        let job = engine.base_job(&doc, path)?;
+        rt.block_on(job.execute())?;
+        println!("Base image saved at 832x1216. Detailers and upscale require ComfyUI.");
+        return Ok(());
+    }
     if check {
         return rt.block_on(async {
             tokio::time::timeout(
@@ -269,6 +305,7 @@ fn main() -> Result<()> {
                 port,
                 smoke,
                 bench.is_some(),
+                engine,
             )?))
         }),
     )

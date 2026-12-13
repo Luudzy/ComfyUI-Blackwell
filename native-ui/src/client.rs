@@ -126,7 +126,7 @@ pub fn start(port: u16, ctx: Option<egui::Context>) -> Result<Channel> {
         preview,
     })
 }
-async fn bytes(response: Response, cap: usize) -> Result<Vec<u8>> {
+pub(crate) async fn bytes(response: Response, cap: usize) -> Result<Vec<u8>> {
     let mut parts = response.error_for_status()?.bytes_stream();
     let mut out = Vec::new();
     while let Some(chunk) = parts.next().await {
@@ -138,7 +138,7 @@ async fn bytes(response: Response, cap: usize) -> Result<Vec<u8>> {
     }
     Ok(out)
 }
-fn decode(data: impl AsRef<[u8]>, max: u32) -> Result<egui::ColorImage> {
+pub(crate) fn decode(data: impl AsRef<[u8]>, max: u32) -> Result<egui::ColorImage> {
     let mut r = image::ImageReader::new(std::io::Cursor::new(data)).with_guessed_format()?;
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(8192);

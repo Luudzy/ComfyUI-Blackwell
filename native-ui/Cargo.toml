@@ -15,6 +15,7 @@ path = "src/compat.rs"
 required-features = ["compat"]
 
 [dependencies]
+base64 = "0.22.1"
 wry = { version = "0.53.5", optional = true, default-features = false, features = ["os-webview"] }
 tao = { version = "0.34", optional = true }
 eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "wgpu", "accesskit"] }

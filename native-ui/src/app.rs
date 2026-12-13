@@ -74,6 +74,8 @@ pub struct App {
     doc: Document,
     graph: Graph,
     net: Channel,
+    engine: crate::engine::Engine,
+    base_result: Option<tokio::sync::oneshot::Receiver<Result<egui::ColorImage>>>,
     port: u16,
     online: bool,
     active: Option<String>,
@@ -112,6 +114,7 @@ impl App {
         port: u16,
         smoke: bool,
         bench: bool,
+        engine: crate::engine::Engine,
     ) -> Result<Self> {
         let mut style = (*cc.egui_ctx.style()).clone();
         style.visuals = egui::Visuals::dark();
@@ -129,6 +132,8 @@ impl App {
             doc,
             graph,
             net,
+            engine,
+            base_result: None,
             port,
             online: false,
             active: None,
@@ -210,7 +215,7 @@ impl App {
         }
     }
     fn run(&mut self) {
-        if self.active.is_some() || !self.online {
+        if self.base_result.is_some() || self.active.is_some() || !self.online {
             return;
         }
         let id = uuid::Uuid::new_v4().to_string();
@@ -340,6 +345,44 @@ impl App {
             }
         }
     }
+    fn native_panel(&mut self, ui: &mut egui::Ui) {
+        let crate::engine::Engine::NativeBase(port) = self.engine else {
+            return;
+        };
+        ui.strong("sd.cpp · Experimental");
+        ui.weak(format!(
+            "Local port {port} · 832 × 1216 only. Run uses ComfyUI for the full graph."
+        ));
+        if self.base_result.is_some() {
+            ui.spinner();
+            ui.label("Rendering base image…");
+        } else if ui
+            .add_enabled(
+                self.active.is_none() && self.pending == 0 && self.doc.prompt.is_some(),
+                egui::Button::new("Save base image only…"),
+            )
+            .clicked()
+            && let Some(path) = rfd::FileDialog::new()
+                .add_filter("PNG", &["png"])
+                .set_file_name("anima-base.png")
+                .save_file()
+        {
+            match self.engine.base_job(&self.doc, path) {
+                Err(e) => self.error = Some(e.to_string()),
+                Ok(job) => {
+                    let (tx, rx) = tokio::sync::oneshot::channel();
+                    let ctx = ui.ctx().clone();
+                    self.base_result = Some(rx);
+                    self.error = None;
+                    tokio::spawn(async move {
+                        let _ = tx.send(job.execute().await);
+                        ctx.request_repaint();
+                    });
+                }
+            }
+        }
+        ui.separator();
+    }
     fn header(&mut self, ctx: &egui::Context) {
         let keys = !ctx.wants_keyboard_input();
         let shortcut = |key| keys && ctx.input(|i| i.modifiers.command && i.key_pressed(key));
@@ -363,7 +406,7 @@ impl App {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center),|ui|{
                     if self.active.is_some(){
                         if ui.button("Cancel job").clicked(){self.send(Command::Cancel)}
-                    }else if ui.add_enabled(self.online&&self.doc.prompt.is_some(),egui::Button::new(RichText::new("▶  Run").color(C::WHITE).strong()).fill(C::from_rgb(29,101,210)).min_size(vec2(104.,30.))).clicked()||shortcut(egui::Key::Enter){self.run()}
+                    }else if ui.add_enabled(self.base_result.is_none()&&self.online&&self.doc.prompt.is_some(),egui::Button::new(RichText::new("▶  Run").color(C::WHITE).strong()).fill(C::from_rgb(29,101,210)).min_size(vec2(104.,30.))).clicked()||shortcut(egui::Key::Enter){self.run()}
                     ui.label(format!("Queue  {}",self.pending));
                     ui.colored_label(if self.online{C::LIGHT_GREEN}else{MUTED},if self.online{"●  Local"}else{"○  Offline"});
                 });
@@ -557,6 +600,7 @@ impl App {
                         ui.weak("Changes steps only. Daily can change image details.");
                         ui.separator();
                     }
+                    self.native_panel(ui);
                     ui.strong("Inspector");
                     let mut changes = vec![];
                     if let Some(&i) = self.selected.iter().min() {
@@ -905,6 +949,25 @@ impl eframe::App for App {
             self.texture = None;
         }
         self.events(ctx, minimized);
+        if let Some(rx) = self.base_result.as_mut() {
+            match rx.try_recv() {
+                Ok(result) => {
+                    self.base_result = None;
+                    match result {
+                        Ok(img) => {
+                            self.put_image(ctx, img, false);
+                            self.notify("Base image saved · sd.cpp");
+                        }
+                        Err(e) => self.error = Some(e.to_string()),
+                    }
+                }
+                Err(tokio::sync::oneshot::error::TryRecvError::Closed) => {
+                    self.base_result = None;
+                    self.error = Some("Native request stopped".into());
+                }
+                Err(tokio::sync::oneshot::error::TryRecvError::Empty) => {}
+            }
+        }
         if let Some(f) = ctx.input(|i| i.raw.dropped_files.first().and_then(|f| f.path.clone())) {
             self.load(&f)
         }
