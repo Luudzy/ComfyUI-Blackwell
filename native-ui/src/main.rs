@@ -1,12 +1,13 @@
 mod app;
 mod client;
+mod convert;
 mod workflow;
 use client::{Command, Event};
 use eframe::egui;
 use std::{path::PathBuf, time::Duration};
 use workflow::{Document, Result};
 
-async fn probe(port: u16, doc: &Document, submit: bool, cancel: bool) -> Result<()> {
+async fn probe(port: u16, doc: &mut Document, submit: bool, cancel: bool) -> Result<()> {
     let mut channel = client::start(port, None)?;
     let mut completed = false;
     let mut queued = false;
@@ -24,6 +25,16 @@ async fn probe(port: u16, doc: &Document, submit: bool, cancel: bool) -> Result<
         };
         match e {
             Event::Catalog(v) => {
+                if doc.workflow.is_some() {
+                    doc.compile(&v)?;
+                    println!(
+                        "compiled={}",
+                        doc.prompt
+                            .as_ref()
+                            .and_then(serde_json::Value::as_object)
+                            .map_or(0, |n| n.len())
+                    );
+                }
                 let nodes = v.as_object().ok_or("Invalid node metadata")?;
                 println!(
                     "catalog={} custom={:?}",
@@ -136,7 +147,7 @@ fn main() -> Result<()> {
     if submit && (!check || file.is_none()) {
         return Err("--enqueue requires --probe --workflow PATH".into());
     }
-    let doc = if let Some(count) = bench {
+    let mut doc = if let Some(count) = bench {
         app::synthetic(count)?
     } else if let Some(f) = file {
         Document::load(&f)?
@@ -149,8 +160,11 @@ fn main() -> Result<()> {
         .build()?;
     if check {
         return rt.block_on(async {
-            tokio::time::timeout(Duration::from_secs(480), probe(port, &doc, submit, cancel))
-                .await?
+            tokio::time::timeout(
+                Duration::from_secs(480),
+                probe(port, &mut doc, submit, cancel),
+            )
+            .await?
         });
     }
     let _guard = rt.enter();

@@ -182,6 +182,11 @@ impl App {
                 self.fit = true;
                 self.error = None;
                 self.notify("Opened workflow");
+                if self.online
+                    && let Err(e) = self.doc.compile(&self.catalog)
+                {
+                    self.notify(e.to_string())
+                }
             }
             Err(e) => self.error = Some(e.to_string()),
         }
@@ -245,6 +250,11 @@ impl App {
                         .collect();
                     self.names.sort();
                     self.catalog = c;
+                    if !self.bench
+                        && let Err(e) = self.doc.compile(&self.catalog)
+                    {
+                        self.notify(e.to_string())
+                    }
                 }
                 Event::History(items) => self.history = items,
                 Event::Pending(n) => self.pending = n,
@@ -287,7 +297,13 @@ impl App {
                 }
                 Edit::Input(id, k, a, b) => {
                     self.doc.prompt.as_mut().unwrap()[id]["inputs"][k] =
-                        if forward { b } else { a }.clone()
+                        if forward { b } else { a }.clone();
+                    if a.is_array() || b.is_array() {
+                        // Only links changed. Preserve the user's API canvas positions.
+                        if let Ok(projected) = self.doc.graph() {
+                            self.graph.edges = projected.edges;
+                        }
+                    }
                 }
             }
         }
@@ -529,6 +545,45 @@ impl App {
                             for (k, v) in
                                 prompt[&node.id]["inputs"].as_object().into_iter().flatten()
                             {
+                                if let Some([source, port]) = v.as_array().map(Vec::as_slice)
+                                    && port.is_u64()
+                                    && self.graph.edges.iter().any(|e| e.to == i && &e.slot == k)
+                                {
+                                    let mut next = v.clone();
+                                    ui.weak(k);
+                                    let from = crate::workflow::id(source).unwrap_or_default();
+                                    egui::ComboBox::from_id_salt(("link", &node.id, k))
+                                        .width(ui.available_width())
+                                        .selected_text(format!("#{}   ·   output {}", from, port))
+                                        .show_ui(ui, |ui| {
+                                            let choices =
+                                                self.graph.compatible(&self.catalog, i, k);
+                                            if choices.is_empty() {
+                                                ui.weak("No compatible sources");
+                                            }
+                                            for (j, output) in choices {
+                                                let n = &self.graph.nodes[j];
+                                                let label = format!(
+                                                    "{}   #{}   ·   {}",
+                                                    n.kind, n.id, output
+                                                );
+                                                ui.selectable_value(
+                                                    &mut next,
+                                                    json!([n.id, output]),
+                                                    label,
+                                                );
+                                            }
+                                        });
+                                    if next != *v {
+                                        changes.push(Edit::Input(
+                                            node.id.clone(),
+                                            k.clone(),
+                                            v.clone(),
+                                            next,
+                                        ))
+                                    }
+                                    continue;
+                                }
                                 if !v.is_string() && !v.is_boolean() && !v.is_number() {
                                     continue;
                                 }

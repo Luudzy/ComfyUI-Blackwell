@@ -63,7 +63,25 @@ def check(backend, exe, idle=False, extensions=False):
                                 "-Port", str(port), "-Scratch", str(base), "-Backend", str(backend),
                                 "-Native", str(exe)], timeout=180, check=True)
                 return
-            for i in range(2):
+            default = backend / "default_workflow.json"
+            probe = subprocess.run([exe, "--port", str(port), "--workflow", default, "--probe"],
+                                   capture_output=True, text=True, timeout=40)
+            if probe.returncode or "compiled=10" not in probe.stdout:
+                raise RuntimeError(probe.stderr or probe.stdout or "Default workflow was not converted")
+            print("Default UI fixture converted against actual catalog (no submission)")
+            ui = {"version": 0.4, "nodes": [
+                {"id": "save", "type": "SaveImage", "mode": 0, "pos": [800, 20],
+                 "widgets_values": ["NativeProbe"], "inputs": [{"name": "images", "link": 2}]},
+                {"id": "wire", "type": "Reroute", "inputs": [{"link": 91}], "pos": [500, 10]},
+                {"id": "first", "type": "EmptyImage", "pos": [10, 10],
+                 "widgets_values": [384, 256, 1, 1661563], "inputs": []}],
+                "groups": [], "links": [[2, "wire", 0, "save", 0, "IMAGE"],
+                                        [91, "first", 0, "wire", 0, "IMAGE"]],
+                "extra": {"test-extension": {"preserve": [False, 77, "unknown"]}}}
+            for i in range(4):
+                if i == 2:
+                    path = base / "workflow.json"
+                    path.write_text(json.dumps(ui))
                 res = subprocess.run([exe, "--port", str(port), "--workflow", path, "--probe", "--enqueue"],
                                      capture_output=True, text=True, timeout=40)
                 print(res.stdout, flush=True)
@@ -74,8 +92,10 @@ def check(backend, exe, idle=False, extensions=False):
                 path = images[-1]
                 with Image.open(path) as im:
                     assert im.size == (384, 256) and json.loads(im.info["prompt"]) == graph
+                    if i >= 2:
+                        assert json.loads(im.info["workflow"]) == ui
                     im.load()
-            print("API -> backend -> PNG -> client -> backend verified")
+            print("API and UI -> backend -> PNG -> client -> backend verified")
         finally:
             if server.poll() is None:
                 children = server.children(recursive=True)

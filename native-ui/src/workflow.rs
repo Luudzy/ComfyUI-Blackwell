@@ -29,7 +29,7 @@ pub struct Graph {
     pub nodes: Vec<Node>,
     pub edges: Vec<Edge>,
 }
-fn id(v: &Value) -> Result<String> {
+pub(crate) fn id(v: &Value) -> Result<String> {
     match v {
         Value::Number(n) if n.is_u64() || n.is_i64() => Ok(n.to_string()),
         Value::String(s) if !s.is_empty() => Ok(s.clone()),
@@ -53,6 +53,14 @@ fn validate_prompt(v: &Value) -> Result<()> {
     Ok(())
 }
 impl Document {
+    pub fn compile(&mut self, catalog: &Value) -> Result<()> {
+        if self.prompt.is_none()
+            && let Some(w) = &self.workflow
+        {
+            self.prompt = Some(crate::convert::prompt(w, catalog)?);
+        }
+        Ok(())
+    }
     pub fn load(path: &Path) -> Result<Self> {
         let f = File::open(path)?;
         if f.metadata()?.len() > LIMIT {
@@ -254,6 +262,47 @@ impl Document {
     }
 }
 impl Graph {
+    pub fn compatible(&self, catalog: &Value, dest: usize, slot: &str) -> Vec<(usize, usize)> {
+        let schema = &catalog[&self.nodes[dest].kind]["input"];
+        let Some(target) = schema["required"]
+            .get(slot)
+            .or_else(|| schema["optional"].get(slot))
+            .and_then(|v| v.get(0))
+            .and_then(Value::as_str)
+        else {
+            return Vec::new();
+        };
+        if matches!(target, "*" | "COMBO" | "") {
+            return Vec::new();
+        }
+        let mut downstream = vec![Vec::new(); self.nodes.len()];
+        for edge in &self.edges {
+            downstream[edge.from].push(edge.to)
+        }
+        let mut exclude = HashSet::new();
+        let mut queue = vec![dest];
+        while let Some(i) = queue.pop() {
+            if exclude.insert(i) {
+                queue.extend(&downstream[i])
+            }
+        }
+        let mut available = Vec::new();
+        for (i, node) in self.nodes.iter().enumerate() {
+            if exclude.contains(&i) {
+                continue;
+            }
+            let desc = &catalog[&node.kind];
+            for (port, value) in desc["output"].as_array().into_iter().flatten().enumerate() {
+                if value == target
+                    && desc["output_is_list"].get(port).and_then(Value::as_bool) != Some(true)
+                {
+                    available.push((i, port))
+                }
+            }
+        }
+        available
+    }
+
     fn layout(&mut self) {
         // API graphs carry no coordinates. Topological columns are view state only.
         let n = self.nodes.len();
@@ -415,6 +464,35 @@ mod dual_document {
         let again = Document::load(&file)?;
         fs::remove_file(file)?;
         assert_eq!(again.workflow, Some(v));
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod sockets {
+    use super::*;
+    #[test]
+    fn filter_outputs_by_schema_and_cycles() -> Result<()> {
+        let doc = Document::from_json(json!({
+            "left":{"class_type":"Text","inputs":{}},
+            "right":{"class_type":"Mix","inputs":{}},
+            "use":{"class_type":"Mid","inputs":{"positive":["left",0]}},
+            "next":{"class_type":"Text","inputs":{"cond":["use",0]}},
+            "last":{"class_type":"Text","inputs":{"cond":["next",0]}},
+            "list":{"class_type":"List","inputs":{}}
+        }))?;
+        let catalog = json!({
+            "Text":{"output":["CONDITIONING"]},
+            "Mix":{"output":["MODEL","CONDITIONING"]},
+            "Mid":{"output":["CONDITIONING"],"input":{"required":{"positive":["CONDITIONING"]}}},
+            "List":{"output":["CONDITIONING"],"output_is_list":[true]}
+        });
+        let graph = doc.graph()?;
+        assert_eq!(
+            graph.compatible(&catalog, 2, "positive"),
+            vec![(0, 0), (1, 1)]
+        );
+        assert!(graph.compatible(&catalog, 2, "unknown").is_empty());
         Ok(())
     }
 }

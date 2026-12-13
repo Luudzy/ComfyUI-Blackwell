@@ -27,3 +27,7 @@ Repeat with the same preview settings and one active window, then measure intera
 ### Additional checks
 
 The Rust suite also tested the repository default workflow with ten nodes and ten links. A dual-record PNG fixture checked that unknown metadata within the workflow survives, and that reversed CLIP roles in the API prompt prevent submission. The loopback fault injector separately verified error delivery, reconnect without duplicate POST, preview/result separation and targeted cancellation. It reports behavior, without latency or throughput claims.
+
+## UI conversion integration
+
+The expanded CPU fixture converted the backend default_workflow.json to ten API nodes using the live 929-entry catalog. This was a dry run with no model execution. Four independent submissions then completed. The first two used the API and its embedded PNG prompt. The next two used a synthetic UI graph with an intervening reroute, then the PNG carrying both graph records. A fresh file was required each time. Prompt equality and dimensions were checked on all four, and the last two preserved the complete workflow including the extension test field. All eight Rust tests passed. The new tests cover named conditioning ports, widget controls and exclusion of cyclic or incompatible link choices.
