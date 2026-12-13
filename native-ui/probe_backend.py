@@ -1,6 +1,7 @@
 """Local integration fixture. Use the backend venv. No real workflow or existing server required."""
 import argparse
 import json
+import os
 from pathlib import Path
 import socket
 import subprocess
@@ -13,7 +14,7 @@ from PIL import Image
 import psutil
 
 
-def check(backend, exe):
+def check(backend, exe, idle=False, extensions=False):
     with socket.socket() as test:
         test.bind(("127.0.0.1", 0))
         port = test.getsockname()[1]
@@ -29,8 +30,15 @@ def check(backend, exe):
         cmd = [sys.executable, "-B", "-u", str(backend / "main.py"), "--cpu", "--cache-none", "--offline", "--disable-all-custom-nodes",
                "--disable-auto-launch", "--listen", "127.0.0.1", "--port", str(port), "--base-directory", tmp,
                "--user-directory", str(base / "user")]
+        if extensions:
+            extra = base / "extensions.yaml"
+            extra.write_text(f"local:\n  custom_nodes: {(backend / 'custom_nodes').as_posix()}\n")
+            cmd.extend(["--extra-model-paths-config", str(extra), "--whitelist-custom-nodes",
+                        "ANIMA_BOOSTER", "comfyui-impact-pack", "comfyui-impact-subpack",
+                        "blackwell_pcache", "blackwell_sage3_exp"])
         with (base / "backend.log").open("wb") as log:
-            server = psutil.Popen(cmd, cwd=tmp, stdout=log, stderr=subprocess.STDOUT)
+            server = psutil.Popen(cmd, cwd=tmp, stdout=log, stderr=subprocess.STDOUT,
+                                  env=dict(os.environ, CUDA_VISIBLE_DEVICES="", YOLO_CONFIG_DIR=str(base / "yolo")))
         try:
             for _ in range(100):
                 if server.poll() is not None:
@@ -42,6 +50,19 @@ def check(backend, exe):
                     time.sleep(0.5)
             else:
                 raise TimeoutError("No local server")
+            if extensions:
+                with urlopen(f"http://127.0.0.1:{port}/object_info", timeout=12) as response:
+                    catalog = json.load(response)
+                print("metadata", sorted(k for k in catalog if k in {"FaceDetailer", "SaveImageAdvanced",
+                      "UltralyticsDetectorProvider", "AnimaBoosterLoader", "AnimaTeaCache", "LoraLoader",
+                      "ImageUpscaleWithModel"} or "blackwell" in k.lower()), flush=True)
+                print("extension import failures", [line.split("/")[-1].split("\\")[-1] for line in
+                      (base / "backend.log").read_text(errors="replace").splitlines() if "(IMPORT FAILED)" in line])
+            if idle:
+                subprocess.run(["pwsh", "-NoProfile", "-File", str(Path(__file__).with_name("idle.ps1")),
+                                "-Port", str(port), "-Scratch", str(base), "-Backend", str(backend),
+                                "-Native", str(exe)], timeout=180, check=True)
+                return
             for i in range(2):
                 res = subprocess.run([exe, "--port", str(port), "--workflow", path, "--probe", "--enqueue"],
                                      capture_output=True, text=True, timeout=40)
@@ -71,5 +92,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("backend", type=Path)
     parser.add_argument("--exe", type=Path, default=Path("target/debug/blackwell-native.exe"))
+    parser.add_argument("--idle", action="store_true")
+    parser.add_argument("--extensions", action="store_true")
     args = parser.parse_args()
-    check(args.backend.resolve(), args.exe.resolve())
+    check(args.backend.resolve(), args.exe.resolve(), args.idle, args.extensions)

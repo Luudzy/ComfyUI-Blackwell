@@ -1,0 +1,5 @@
+{"nodes":10,"privateBytes":384000000,"workingSet":307564544,"cpuMs":1375.0,"processMs":2307,"render":"nodes=10 min_visible=3 elapsed_ms=1574 frame_ms=[2.296, 21.244, 21.481] update_ms=[0.52, 0.845, 0.936]"}
+{"nodes":50,"privateBytes":386396160,"workingSet":308600832,"cpuMs":1375.0,"processMs":2346,"render":"nodes=50 min_visible=6 elapsed_ms=1580 frame_ms=[2.593, 21.172, 21.568] update_ms=[0.549, 0.95, 1.193]"}
+{"nodes":100,"privateBytes":384139264,"workingSet":308527104,"cpuMs":1468.75,"processMs":2349,"render":"nodes=100 min_visible=15 elapsed_ms=1591 frame_ms=[2.573, 21.239, 21.504] update_ms=[0.631, 0.963, 1.076]"}
+{"nodes":500,"privateBytes":386007040,"workingSet":310493184,"cpuMs":1531.25,"processMs":2345,"render":"nodes=500 min_visible=18 elapsed_ms=1574 frame_ms=[2.641, 21.245, 21.569] update_ms=[0.692, 1.142, 1.307]"}
+{"nodes":1000,"privateBytes":387735552,"workingSet":311681024,"cpuMs":1484.375,"processMs":2325,"render":"nodes=1000 min_visible=18 elapsed_ms=1592 frame_ms=[3.456, 12.041, 12.455] update_ms=[0.752, 1.181, 1.317]"}
