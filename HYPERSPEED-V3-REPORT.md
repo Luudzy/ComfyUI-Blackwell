@@ -101,3 +101,9 @@ Use png_cast_probe.py with the two daily01 BALANCED PNGs, once without and once 
 | 70302 packed | 83.0 | 47.4 | 543.3 | 515.6 |
 
 [Cast traces](benchmarks/blackwell/results/v3_png_cast.json) and [encode traces](benchmarks/blackwell/results/v3_png_encode.json) verified byte equality for both layouts on both input images. E0 for this fixture. No extrapolation to the full workflow. Regression tests include grayscale/RGB/RGBA, fp16/bf16/fp32/fp64, non-contiguous inputs, extrema and 16-bit controls.
+
+## Cache isolation in blackwell_pcache
+
+The installed loader imports predictive_cache_node.py. The old closure retained tensors across sampler calls and treated any CFG batch containing branch 1 as one stream. The node now uses a per-call window released in finally. Keys track the model, patcher, weight patch revision, ordered conditioning UUIDs and branches, shape, device and dtype. Active hook schedules, controls, replaced attention or an existing model wrapper bypass reuse. A change in the model or data forces fresh evaluations. This is E3.
+
+Existing hold inputs remain valid. Their factors now apply by position in the actual sigma schedule, with drift and cumulative bounds and at most one consecutive reuse. The new guarded option keeps the limit constant and ignores the hold factors. Selecting the previously rejected linear mode logs a warning and leaves the input model alone. Earlier measurements stay tied to their original version. The 17 cache tests pass, including an interrupted sampler, two calls on a shared wrapper and a changing LoRA revision. The real CPU server loaded the revised node with the selected extensions. The earlier GUARD_KF timings used the benchmark node before this change. No GPU performance or quality result is attributed to the new loader.

@@ -64,3 +64,82 @@ def test_fallback_on_change(field):
 def test_existing_wrapper_is_preserved():
     args = {"model_options": {"model_function_wrapper": object()}}
     assert scoped_sampler(1, 1, False)(lambda m, s, a: a, None, torch.tensor([1, 0]), args) is args
+
+@pytest.mark.parametrize("change", ["model", "patches", "hooks"])
+def test_changed_model_forces_evaluation(change):
+    from types import SimpleNamespace
+    from gate import Window
+
+    class Model:
+        def __init__(self):
+            self.current_patcher = SimpleNamespace(patches_uuid="first", current_hooks=None)
+
+        def apply(self, x, timestep, **cond):
+            return x + 1
+
+    model = Model()
+    gate = Window(list(range(10, -1, -1)), 1, 2)
+    for i in range(3):
+        if i == 2:
+            if change == "model":
+                model = Model()
+            elif change == "patches":
+                model.current_patcher.patches_uuid = "next"
+            else:
+                model.current_patcher.current_hooks = object()
+        gate(model.apply, {"input": torch.ones(1, 2), "timestep": torch.tensor([10 - i]),
+                           "cond_or_uncond": [0], "c": {"transformer_options": {"uuids": ["a"]}}})
+    assert gate.computed == 3 and gate.skipped == 0
+
+
+def test_cleanup_after_interrupted_sampler():
+    seen = []
+
+    def interrupted(model, sigmas, extra):
+        gate = extra["model_options"]["model_function_wrapper"]
+        seen.append(gate)
+        gate.last = torch.ones(1)
+        raise InterruptedError
+
+    with pytest.raises(InterruptedError):
+        scoped_sampler(1, 1, False)(interrupted, None, torch.arange(10, -1, -1), {"model_options": {}})
+    assert seen[0].last is None
+
+
+@pytest.mark.parametrize("sigmas", [[5, 4, 4, 2, 1], [5, 4, 6, 1, 0], [5, 3, 1, -1]])
+def test_invalid_schedule_bypasses_cache(sigmas):
+    original = {"model_options": {}}
+    assert scoped_sampler(1, 1, False)(lambda m, s, a: a, None, torch.tensor(sigmas), original) is original
+
+
+def test_legacy_node_uses_per_sample_wrappers(caplog):
+    from copy import deepcopy
+
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks/blackwell"))
+    from predictive_cache_node import PredictiveStepCache
+
+    class FakePatcher:
+        def __init__(self):
+            self.wrappers = {"other": 42}
+
+        def clone(self):
+            return deepcopy(self)
+
+        def add_wrapper_with_key(self, hook, key, func):
+            self.wrappers[key] = func
+
+        def remove_wrappers_with_key(self, hook, key):
+            self.wrappers.pop(key, None)
+
+    node = PredictiveStepCache()
+    original = FakePatcher()
+    assert node.apply(original, 0.2, "linear", 0.4, 1.8) == (original,)
+    assert "without this cache" in caplog.text
+    assert node.apply(original, 0.0, "hold", 1.0, 1.0) == (original,)
+    guarded, = node.apply(original, 0.2, "guarded", 0, 0)
+    assert original.wrappers == {"other": 42} and guarded.wrappers["other"] == 42
+    wrapper = guarded.wrappers["blackwell_pcache"]
+    assert simulate(wrapper=wrapper) == simulate(wrapper=wrapper) == [0, 1, 3, 5, 7, 8, 9]
+    hold, = node.apply(guarded, 0.2, "hold", 0, 0)
+    calls = simulate(wrapper=hold.wrappers["blackwell_pcache"])
+    assert 2 in calls and 3 in calls and 4 not in calls
