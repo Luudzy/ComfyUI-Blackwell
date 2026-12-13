@@ -534,9 +534,14 @@ impl App {
                         let node = &self.graph.nodes[i];
                         ui.label(format!("{}  #{}", node.kind, node.id));
                         for role in ["positive", "negative"] {
-                            let ids = self.graph.encoders(i, role);
-                            if !ids.is_empty() {
-                                ui.label(format!("{role} ← {}", ids.join(", ")));
+                            match self.graph.encoders(i, role) {
+                                Ok(ids) if !ids.is_empty() => {
+                                    ui.label(format!("{role} ← {}", ids.join(", ")));
+                                }
+                                Err(e) => {
+                                    ui.colored_label(C::LIGHT_RED, e.to_string());
+                                }
+                                _ => {}
                             }
                         }
                         if self.doc.workflow.is_none()

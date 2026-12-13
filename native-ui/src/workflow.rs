@@ -22,6 +22,7 @@ pub struct Node {
 }
 pub struct Edge {
     pub from: usize,
+    output: u64,
     pub to: usize,
     pub slot: String,
 }
@@ -125,6 +126,9 @@ impl Document {
         Ok(doc)
     }
     pub fn export(&self, path: &Path, api: bool) -> Result<()> {
+        if api {
+            self.check_conditioning()?;
+        }
         let data = if api { &self.prompt } else { &self.workflow }
             .as_ref()
             .ok_or("Graph unavailable")?;
@@ -139,9 +143,23 @@ impl Document {
             .prompt
             .as_ref()
             .ok_or("Export API JSON in the original frontend before running this workflow")?;
-        if self.workflow.is_some() {
+        self.check_conditioning()?;
+        let mut req = json!({"prompt":prompt,"client_id":client,"prompt_id":job});
+        if let Some(w) = &self.workflow {
+            req["extra_data"] = json!({"extra_pnginfo":{"workflow":w}});
+        }
+        Ok(req)
+    }
+
+    fn check_conditioning(&self) -> Result<()> {
+        let api = self.project(false)?;
+        for edge in &api.edges {
+            if matches!(edge.slot.as_str(), "positive" | "negative") {
+                api.encoders(edge.to, &edge.slot)?;
+            }
+        }
+        if let (Some(w), Some(prompt)) = (&self.workflow, &self.prompt) {
             let view = self.graph()?;
-            let api = self.project(false)?;
             let indices: HashMap<_, _> = api
                 .nodes
                 .iter()
@@ -152,9 +170,24 @@ impl Document {
                 let Some(&j) = indices.get(node.id.as_str()) else {
                     continue;
                 };
+                if node.kind == "CLIPTextEncode"
+                    && let Some(text) = w["nodes"][i]["widgets_values"][0].as_str()
+                    && let Some(saved) = prompt[&node.id]["inputs"]["text"].as_str()
+                    && !view.edges.iter().any(|e| e.to == i && e.slot == "text")
+                    && text != saved
+                    && !text.contains(['{', '}'])
+                    && !text.contains("//")
+                    && !text.contains("/*")
+                {
+                    return Err(format!(
+                        "Static encoder text mismatch at {}. Review in original UI.",
+                        node.id
+                    )
+                    .into());
+                }
                 for port in ["positive", "negative"] {
-                    let expected = view.encoders(i, port);
-                    let actual = api.encoders(j, port);
+                    let expected = view.encoders(i, port)?;
+                    let actual = api.encoders(j, port)?;
                     if !expected.is_empty() && !actual.is_empty() && expected != actual {
                         return Err(format!(
                             "Conditioning mismatch at {} ({port}). Review in original UI.",
@@ -165,11 +198,7 @@ impl Document {
                 }
             }
         }
-        let mut req = json!({"prompt":prompt,"client_id":client,"prompt_id":job});
-        if let Some(w) = &self.workflow {
-            req["extra_data"] = json!({"extra_pnginfo":{"workflow":w}});
-        }
-        Ok(req)
+        Ok(())
     }
     pub fn move_node(&mut self, index: usize, pos: [f32; 2]) {
         if let Some(w) = self.workflow.as_mut() {
@@ -224,6 +253,12 @@ impl Document {
                         .unwrap_or("");
                     edges.push(Edge {
                         from,
+                        output: if l.is_array() {
+                            l[2].as_u64()
+                        } else {
+                            l["origin_slot"].as_u64()
+                        }
+                        .unwrap_or(0),
                         to,
                         slot: name.to_owned(),
                     });
@@ -247,6 +282,7 @@ impl Document {
                     {
                         edges.push(Edge {
                             from,
+                            output: b.as_u64().unwrap(),
                             to: index[key],
                             slot: name.clone(),
                         })
@@ -339,36 +375,44 @@ impl Graph {
         }
     }
     // Walk upstream from the actual consumer ports. Keep direct and shared encoders distinct.
-    pub fn encoders(&self, start: usize, role: &str) -> Vec<&str> {
+    pub fn encoders(&self, start: usize, role: &str) -> Result<Vec<&str>> {
         let mut queue: Vec<_> = self
             .edges
             .iter()
             .filter(|e| e.to == start && e.slot == role)
-            .map(|e| e.from)
             .collect();
         let mut seen = HashSet::new();
         let mut names = Vec::new();
-        while let Some(i) = queue.pop() {
-            if !seen.insert(i) {
+        while let Some(edge) = queue.pop() {
+            let i = edge.from;
+            if !seen.insert((i, edge.output)) {
                 continue;
             }
-            if self.nodes[i].kind.starts_with("CLIPTextEncode") {
+            let kind = self.nodes[i].kind.as_str();
+            if matches!(kind, "ControlNetApplyAdvanced" | "InpaintModelConditioning")
+                && edge.output != u64::from(role == "negative")
+            {
+                return Err(
+                    format!("Crossed {role} conditioning output at {}", self.nodes[i].id).into(),
+                );
+            }
+            if kind.starts_with("CLIPTextEncode") {
+                if edge.output != 0 {
+                    return Err("Unknown text encoder output".into());
+                }
                 names.push(self.nodes[i].id.as_str());
                 continue;
             }
-            queue.extend(
-                self.edges
-                    .iter()
-                    .filter(|e| {
-                        e.to == i
-                            && (!matches!(e.slot.as_str(), "negative" | "positive")
-                                || e.slot == role)
-                    })
-                    .map(|e| e.from),
-            );
+            queue.extend(self.edges.iter().filter(|e| {
+                e.to == i
+                    && (e.slot == role
+                        || e.slot.starts_with("conditioning")
+                        || kind == "Reroute"
+                        || kind == "ConditioningCombine")
+            }));
         }
         names.sort_unstable();
-        names
+        Ok(names)
     }
 }
 
@@ -386,8 +430,8 @@ mod tests {
         let doc = Document::from_json(v.clone())?;
         let graph = doc.graph()?;
         for i in [4, 5] {
-            assert_eq!(graph.encoders(i, "positive"), ["99", "x"]);
-            assert_eq!(graph.encoders(i, "negative"), ["n"]);
+            assert_eq!(graph.encoders(i, "positive")?, ["99", "x"]);
+            assert_eq!(graph.encoders(i, "negative")?, ["n"]);
         }
         assert_eq!(doc.payload("a", "b")?["prompt"], v);
         Ok(())
@@ -400,7 +444,7 @@ mod tests {
         "extra":{"extension":[1,2]},"groups":[{}]});
         let mut doc = Document::from_json(v.clone())?;
         assert!(doc.payload("x", "y").is_err());
-        assert_eq!(doc.graph()?.encoders(1, "positive"), ["-3"]);
+        assert_eq!(doc.graph()?.encoders(1, "positive")?, ["-3"]);
         let file = std::env::temp_dir().join(format!("{}.json", uuid::Uuid::new_v4()));
         doc.export(&file, false)?;
         assert!(doc.export(&file, false).is_err());
@@ -455,8 +499,8 @@ mod dual_document {
             .iter()
             .position(|n| n.kind == "KSampler")
             .unwrap();
-        let pos = graph.encoders(sampler, "positive");
-        let neg = graph.encoders(sampler, "negative");
+        let pos = graph.encoders(sampler, "positive")?;
+        let neg = graph.encoders(sampler, "negative")?;
         assert_eq!((pos.len(), neg.len()), (1, 1));
         assert_ne!(pos, neg);
         let file = std::env::temp_dir().join(format!("{}.json", uuid::Uuid::new_v4()));
@@ -493,6 +537,38 @@ mod sockets {
             vec![(0, 0), (1, 1)]
         );
         assert!(graph.compatible(&catalog, 2, "unknown").is_empty());
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod conditioning {
+    use super::*;
+
+    #[test]
+    fn detect_text_mismatch_even_if_encoder_ids_are_unchanged() -> Result<()> {
+        let doc = Document {
+            workflow: Some(
+                json!({"nodes":[{"id":"a","type":"CLIPTextEncode","widgets_values":["synthetic subject"]}],"links":[]}),
+            ),
+            prompt: Some(json!({"a":{"class_type":"CLIPTextEncode","inputs":{"text":"blurry"}}})),
+        };
+        assert!(doc.payload("x", "y").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn paired_outputs_retain_polarity_across_reroute() -> Result<()> {
+        let mut doc = Document::from_json(json!({
+            "a":{"class_type":"CLIPTextEncode","inputs":{"text":"synthetic subject"}},
+            "b":{"class_type":"CLIPTextEncode","inputs":{"text":"blurry"}},
+            "pair":{"class_type":"ControlNetApplyAdvanced","inputs":{"negative":["b",0],"positive":["a",0]}},
+            "r":{"class_type":"Reroute","inputs":{"in":["pair",1]}},
+            "k":{"class_type":"KSampler","inputs":{"negative":["r",0],"positive":["pair",0]}}
+        }))?;
+        doc.payload("x", "y")?;
+        doc.prompt.as_mut().unwrap()["r"]["inputs"]["in"] = json!(["pair", 0]);
+        assert!(doc.payload("x", "y").is_err());
         Ok(())
     }
 }

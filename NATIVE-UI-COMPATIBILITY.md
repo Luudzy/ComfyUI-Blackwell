@@ -7,7 +7,7 @@ Reference environment uses ComfyUI 0.48.0 and frontend 1.61.17. Implemented mean
 | API graph submission, local queue count, history, final image | Implemented | CPU fixture, eight unique jobs and eight verified PNGs |
 | API and embedded PNG prompt import | Implemented | PNG replay through the Python executor and real V5 PNG opening |
 | Unknown JSON fields, IDs, widgets, link forms | Partial | Copy-only export, fixture equality and nested structures preserved. Real frontend round trip outstanding |
-| Conditioning | Partial | Positive and negative ports, indirect and shared encoders covered in fixtures. Complex extension semantics need original UI |
+| Conditioning | Partial | Paired ControlNetApplyAdvanced and InpaintModelConditioning output slots checked. Static CLIP widget text checked against the prompt where available. Custom dynamic text semantics still need original UI |
 | UI-only workflow execution | Partial | Converted the bundled ten-node graph against the real catalog. Six UI and embedded PNG submissions passed, including both SaveImageAdvanced PNG widget layouts |
 | API link changes | Partial | Inspector offers existing typed outputs, rejects downstream cycles and list outputs, records undo. New nodes and freehand wiring remain pending |
 | Pan, zoom, selection, drag, scalar widgets, undo, redo, shortcuts, file drop | Partial | API scalar edits and layout edits have separate histories per open document |

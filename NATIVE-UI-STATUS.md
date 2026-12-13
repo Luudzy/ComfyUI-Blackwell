@@ -39,3 +39,7 @@ Run `probe_backend.py <backend-path> --cancellation` from native-ui. A temporary
 ### Benchmark graph conversion and Save Image Advanced
 
 Use `blackwell-native --port 8188 --probe --workflow input.json --export-api new.json` for a local catalog-backed export. This command does not queue a job and refuses an existing output path. The CLI rejects combining export with enqueue. In addition to the standard nodes, the converter accepts the tested Anima Booster loader, AnimaTeaCache, SAMLoader, UltralyticsDetectorProvider, fixed FaceDetailer and two SaveImageAdvanced PNG layouts. A non-empty wildcard or changing seed still requires the original UI. The cache node's two widget layouts are recognized but have no live generation test. Results are recorded in NATIVE-UI-BENCHMARKS.md.
+
+### Conditioning validation
+
+Ten Rust tests passed. Both API export and submission check the actual output index for paired conditioning through reroutes. One fixture swaps outputs without changing encoder IDs. Another changes static CLIP text in a dual record. The client rejects both. Linked text, wildcard expansion and dynamic prompts cannot be certified by comparing literal text. The full eight-output CPU probe, both cancellation checks and the reconnect, cancel and error protocol tests passed after this change.
