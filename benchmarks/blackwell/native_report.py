@@ -6,7 +6,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from paired_report import exclusion, report, load
+from paired_report import exclusion, report, load, remove_kv
 from recover_dm import require
 
 
@@ -28,7 +28,9 @@ def deltas(left, right):
 def compare(path, reference, candidate):
     a, refs, _ = load(path / reference)
     b, rows, _ = load(path / candidate)
-    if reference == "PNG1" and candidate in ("PNG4", "BLEND"):
+    if candidate == "KV64":
+        remove_kv(b)
+    if reference == "PNG1" and candidate in ("PNG4", "BLEND", "KV64"):
         require(b["40"]["inputs"]["format.compression_level"] == 1, "PNG level")
     elif candidate == "PNG1":
         require(b["40"]["inputs"].pop("format.compression_level") == 1, "PNG level")
@@ -41,13 +43,15 @@ def compare(path, reference, candidate):
     for ref, row in zip(refs[1:], rows[1:]):
         name = f"s{row['seed']}_n40.png"
         data = deltas(path / reference / name, path / candidate / name)
+        if candidate == "KV64":
+            data["kv"] = row["kv"]
         reason = exclusion(ref, row)
         if any(ref[k]["crops"] != row[k]["crops"] for k in ("face", "eye")):
             reason = "different crop sizes"
         if reason:
             data["excluded"] = reason
         else:
-            data["delta_s"] = {k: row["nodes"][k]-ref["nodes"][k] for k in ("19", "40")}
+            data["delta_s"] = {k: row["nodes"][k]-ref["nodes"][k] for k in ("2", "19", "40")}
             data["total_delta_s"] = row["total"]-ref["total"]
         result[row["seed"]] = data
     return result
@@ -60,8 +64,12 @@ if __name__ == "__main__":
     output = p.add_mutually_exclusive_group()
     output.add_argument("--png-stripes", action="store_true")
     output.add_argument("--blend", action="store_true")
+    output.add_argument("--kv", action="store_true")
     args = p.parse_args()
     root = args.folder
+    if args.kv:
+        print(json.dumps(compare(root, "PNG1", "KV64"), indent=2))
+        raise SystemExit
     if args.blend:
         print(json.dumps(dict(build=json.loads((root / "BLEND" / "blend.json").read_bytes()),
                               merge=compare(root, "PNG1", "BLEND")), indent=2))

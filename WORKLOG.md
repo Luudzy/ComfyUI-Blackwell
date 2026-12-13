@@ -67,3 +67,7 @@ Validated 12 complete native01 rows against server logs, metadata, CRC and decod
 ### 2026-12-13 · Native 4× composition
 
 Built and checked a C++ CPU path for the six-tile fixture. The median on precomputed channels-last tiles fell from 314 to 29 ms with substantial variance and a competing graphics load. NCHW fell from 144 to 91 ms. No end-to-end claim. 131 tests passed with BLACKWELL_TEST_BLEND=1.
+
+### 2026-12-13 · Anima invariant projection probe
+
+The first V5 cross-attention block passed an eight-input CPU comparison including context replacement. KV64 is restricted to an isolated runner. The native-enabled suite passed 142 tests. The real GPU comparison remains queued behind the reference study.

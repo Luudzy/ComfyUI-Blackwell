@@ -15,6 +15,7 @@ import psutil
 import pynvml as nv
 
 from gpu_guard import Guard
+from paired_report import verify_kv
 from recover_dm import check_image, require, verify_sampling
 from run_ws import run
 from sampling_v3 import DAILY, GRID, OPTIONS, REFERENCE, SAMPLERS, configure, plan
@@ -56,7 +57,12 @@ def workflow(source, profile, loras=None, steps=REFERENCE, sampler="euler_ancest
     if profile in TRT:
         require(graph["19"]["class_type"] == "ImageUpscaleWithModel", "unexpected upscaler")
         graph["19"]["class_type"] = "BlackwellTrtUpscale"
-    if profile in ("PNG1", "PNG4", "BLEND", "TRT_PNG"):
+    if profile == "KV64":
+        require("text-kv" not in graph, "cache node collision")
+        inputs = graph["2"]["inputs"]
+        graph["text-kv"] = {"class_type": "BlackwellTextKV", "inputs": {"model": inputs["model"]}}
+        inputs["model"] = ["text-kv", 0]
+    if profile in ("PNG1", "PNG4", "BLEND", "KV64", "TRT_PNG"):
         graph["40"]["inputs"]["format.compression_level"] = 1
     if profile in ("HYPERSPEED", "TRT_KF", "TRT_STREAM"):
         for target, new, threshold in (("2", "102", 0.20), ("24", "103", 0.25)):
@@ -112,6 +118,9 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False, compa
         env["PYTHONPATH"] = os.pathsep.join((str(lib), str(Path(__file__).resolve().parent)))
         env["BLACKWELL_RRDB_PROBE"] = str(folder)
         env["BLACKWELL_RRDB_STREAM"] = str(int(profile == "TRT_STREAM"))
+    env.pop("BLACKWELL_KV_PROBE", None)
+    if profile == "KV64":
+        env["BLACKWELL_KV_PROBE"] = "64"
     env.pop("BLACKWELL_BLEND_PROBE", None)
     if profile == "BLEND":
         env["PYTHONPATH"] = str(Path(__file__).resolve().parent)
@@ -120,13 +129,13 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False, compa
     if profile == "PNG4":
         env["PYTHONPATH"] = str(Path(__file__).resolve().parent)
         env["BLACKWELL_PNG_PROBE"] = "4"
-    if profile in GUARDED or profile in TRT or profile in ("PNG4", "BLEND"):
+    if profile in GUARDED or profile in TRT or profile in ("PNG4", "BLEND", "KV64"):
         with extra.open("a", encoding="utf-8") as paths:
             paths.write(f"guarded:\n  custom_nodes: {(Path(__file__).parent / 'experimental_nodes').resolve().as_posix()}\n")
         cmd.append("blackwell_v2")
     if profile == "PORTABLE":
         cmd.append("--windows-standalone-build")
-    if profile in ("BALANCED", "HYPERSPEED", "PNG1", "PNG4", "BLEND", *TRT) or profile in GUARDED:
+    if profile in ("BALANCED", "HYPERSPEED", "PNG1", "PNG4", "BLEND", "KV64", *TRT) or profile in GUARDED:
         cmd.extend(["--fast", "fp16_accumulation", "--use-ck-attention"])
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 8190))
@@ -178,6 +187,8 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False, compa
             if profile in TRT:
                 require(f"Blackwell RRDB tiles=6 built={int(index == 0)}" in section and "RRDB fallback" not in section,
                         "unexpected TensorRT fallback or invalidation")
+            if profile == "KV64":
+                verify_kv(section)
             if profile == "BLEND":
                 require(section.count("Blackwell blend tiles=6 size=3328x4864") == 1, "missing C++ dispatch")
             if profile == "PNG4":
@@ -227,7 +238,7 @@ async def run_profiles(args, guard):
                 "screen one uninstrumented BALANCED or PNG1 server at a time")
         plan(args.seeds, args.compare)
     v3 = (args.compare or args.daily or args.steps or args.instrument or args.sampler != "euler_ancestral"
-          or set(args.profiles).intersection((*TRT, "PNG1", "PNG4", "BLEND")))
+          or set(args.profiles).intersection((*TRT, "PNG1", "PNG4", "BLEND", "KV64")))
     folder = RUNS / ("v3" if v3 else "v2") / args.name
     folder.mkdir(parents=True, exist_ok=False)
     subprocess.run([sys.executable, OWNER, "gpu-acquire", "paired_v2"], check=True)
@@ -257,7 +268,7 @@ if __name__ == "__main__":
     parser.add_argument("--loras", nargs=2, help="LoRA file names at nodes 22 and 55, respectively")
     parser.add_argument("--portable", type=Path, default=Path("F:/ComfyUI_windows_portable"))
     parser.add_argument("--seeds", type=int, nargs="+", required=True, help="first seed is excluded as warmup")
-    parser.add_argument("--profiles", nargs="+", choices=(*PROFILES, *GUARDED, *TRT, "PNG1", "PNG4", "BLEND"), default=PROFILES)
+    parser.add_argument("--profiles", nargs="+", choices=(*PROFILES, *GUARDED, *TRT, "PNG1", "PNG4", "BLEND", "KV64"), default=PROFILES)
     strategy = parser.add_mutually_exclusive_group()
     strategy.add_argument("--daily", action="store_true", help="experimental 20/16/10, separate from the 30/24/16 reference")
     strategy.add_argument("--steps", type=int, nargs=3, metavar=("K", "FACE", "EYE"))

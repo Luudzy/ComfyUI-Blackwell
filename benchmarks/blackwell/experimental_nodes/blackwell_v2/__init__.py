@@ -33,9 +33,31 @@ class BlackwellGuardedCache(io.ComfyNode):
         return io.NodeOutput(patched)
 
 
+class BlackwellTextKV(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(node_id="BlackwellTextKV", display_name="Anima Text KV (E3)",
+                         category="blackwell/experimental", is_experimental=True,
+                         inputs=[io.Model.Input("model")], outputs=[io.Model.Output()])
+
+    @classmethod
+    def execute(cls, model):
+        from .conditioning_kv import scoped_kv
+        patched = model.clone()
+        patched.add_wrapper_with_key(WrappersMP.SAMPLER_SAMPLE, "blackwell_text_kv", scoped_kv)
+        return io.NodeOutput(patched)
+
+
 class BenchmarkExtension(ComfyExtension):
     async def get_node_list(self):
-        return [BlackwellGuardedCache, BlackwellTrtUpscale]
+        result = [BlackwellGuardedCache, BlackwellTrtUpscale]
+        if os.environ.get("BLACKWELL_KV_PROBE") == "64":
+            from comfy.ldm.cosmos.predict2 import Attention
+            from .conditioning_kv import with_kv
+
+            Attention.compute_qkv = with_kv(Attention.compute_qkv)
+            result.append(BlackwellTextKV)
+        return result
 
 
 async def comfy_entrypoint():

@@ -34,6 +34,21 @@ def exclusion(ref, row):
     return None
 
 
+def verify_kv(section):
+    evidence = re.findall(r"Blackwell KV hits=(\d+) misses=(\d+) bypass=(\d+) peak_bytes=(\d+)", section)
+    require(len(evidence) == 1, "missing or ambiguous KV evidence")
+    hits, misses, bypass, peak = map(int, evidence[0])
+    require(hits > 0 and misses > 0 and bypass == 0 and 0 < peak <= 64 << 20, "no bounded KV reuse")
+    return dict(hits=hits, misses=misses, peak_bytes=peak)
+
+
+def remove_kv(graph):
+    require(graph["2"]["inputs"]["model"] == ["text-kv", 0], "KV connection")
+    cache = graph.pop("text-kv")
+    require(cache["class_type"] == "BlackwellTextKV" and set(cache["inputs"]) == {"model"}, "KV class")
+    graph["2"]["inputs"]["model"] = cache["inputs"]["model"]
+
+
 def load(folder, *, allow_interrupted=False):
     graph = json.loads((folder / "graph.json").read_bytes())
     require(not problems(graph), "conditioning")
@@ -48,6 +63,8 @@ def load(folder, *, allow_interrupted=False):
         seed = row["seed"]
         require(row["profile"] == folder.name and row["status"] == "success" and row["warmup"] == (i == 0), "status")
         require(verify_sampling(section, graph) == [row["face"], row["eye"]], "stage evidence")
+        if folder.name == "KV64":
+            row["kv"] = verify_kv(section)
         if folder.name == "BLEND":
             require(section.count("Blackwell blend tiles=6 size=3328x4864") == 1, "missing C++ dispatch")
             require(json.loads((folder / "blend.json").read_bytes())["startup_s"] > 0, "missing C++ build evidence")
@@ -91,7 +108,9 @@ def report(path, profiles):
         if profile in ("TRT_KF", "TRT_PNG", "TRT_STREAM"):
             require(graph["19"]["class_type"] == "BlackwellTrtUpscale", "TensorRT upscaler")
             graph["19"]["class_type"] = "ImageUpscaleWithModel"
-        if profile in ("PNG1", "PNG4", "BLEND", "TRT_PNG"):
+        if profile == "KV64":
+            remove_kv(graph)
+        if profile in ("PNG1", "PNG4", "BLEND", "KV64", "TRT_PNG"):
             require(graph["40"]["inputs"].pop("format.compression_level") == 1, "PNG")
         if profile in ("HYPERSPEED", "TRT_KF", "TRT_STREAM"):
             for nid, target, threshold in (("102", "2", 0.20), ("103", "24", 0.25)):

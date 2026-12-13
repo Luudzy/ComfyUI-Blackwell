@@ -6,7 +6,7 @@ Updated 2026-12-13
 
 The engine branch is blackwell-dev. Stable main and blackwell-v0.1.2 remain at 26f92c374. The native UI lives on [experimental/native-ui-rust](https://github.com/Luudzy/ComfyUI-Blackwell/tree/experimental/native-ui-rust), separate from the backend checkout. Its status document is NATIVE-UI-STATUS.md. The original frontend remains available.
 
-[HyperSpeed V3](HYPERSPEED-V3-REPORT.md) contains the user observations, daily01, detail01, native01 and the PNG cast results. Native02 was interrupted during warmup due to GPU contention. The isolated server exited, the GPU lock was released and no completed image exists for this experiment. All measured caches are E3. Python regression suite passed 125 tests, Rust passed eight plus CPU loopback probes. Cache state is local to each sampler call. The isolated PNG4 encoder passed a CPU screen and an eight-submission integration run. The Rust client also reconstructed both synthetic 18/20-node V5 graphs exactly in a dry run.
+[HyperSpeed V3](HYPERSPEED-V3-REPORT.md) contains the user observations, daily01, detail01, native01 and the PNG cast results. Native02 was interrupted during warmup due to GPU contention. The isolated server exited, the GPU lock was released and no completed image exists for this experiment. All measured caches are E3. Python regression suite passed 142 tests with BLACKWELL_TEST_BLEND=1. Rust passed ten tests plus CPU loopback probes. Cache state is local to each sampler call. The isolated PNG4 encoder passed a CPU screen and an eight-submission integration run. The Rust client also reconstructed both synthetic 18/20-node V5 graphs exactly in a dry run.
 
 The next GPU task is to compare 30/24/16 and 20/16/10 using one resident BALANCED server. Check ownership, process state, disk, available RAM, temperature, GPU activity and the dedicated-memory guard first. Wait for external GPU loads to finish. No other process should be stopped. From the root use the project venv.
 
@@ -70,3 +70,7 @@ v0.2 experiments: FP8 end to end, torch.compile root cause, NVFP4, CUDA Graphs, 
 Use blackwell-dev exclusively. Main and the stable tag remain at 26f92c374. The old daily totals used inverted conditioning. See benchmarks/blackwell/results/INVERTED-CONDITIONING.md. No W4A4 or layer sweeps to repeat. K 0.20 / Face 0.25 with PNG 1 is an E3 comparator. Cache windows in experimental_nodes/blackwell_v2 are scoped per sampling call. Do not ship a profile until a new holdout passes.
 
 The first pilot had a client stall on BALANCED 60201 and an unexpected OS restart during Portable 60202. The old server and runner were confirmed gone. The separate reverse-order pilot02 started with seed 60200 for warmup, then 60202 and 60201. Check process, logs, PNGs and the GPU lock before resuming. Never infer success from folder existence. See the current handoff for progress.
+
+## Isolated follow-ups after the paired reference and managed TensorRT trial
+
+Use the updated commands in HYPERSPEED-V3-REPORT.md to compare each of BLEND, PNG4 and KV64 to PNG1. They target CPU tile composition, parallel PNG compression and bounded KSampler text projections respectively. Keep separate servers, record actual dispatch and check individual RGB differences, crop counts and server timings. The CPU checks do not promote a GPU profile. Recheck the external GPU guard each time.
