@@ -35,3 +35,8 @@
 - Verified a redirected Python parent had exited during a live GPU job. Bound the lock to its actual runner. A concurrent acquisition was refused. The project Stop hook returned continue=false. No active Claude benchmark was detected. The separate CLI Goal billing state remains unverified.
 - The V2 pilot uses isolated 127.0.0.1 servers and scratch user, input, temp and output folders. A 21.41 s client sampling gap affected the first BALANCED measurement. Preserve the row and exclude its paired timings.
 - Added sampler-scoped, drift-limited reuse for independent K, Face and Eye experiments. No model-owned tensors. Nine cache tests and 58 combined tests passed. The paired report now compares the correct list of stages.
+
+### V2 interrupted sessions
+
+- pilot01 before the unexpected reboot and pilot02 before the requested restart are preserved under .blackwell-runs/v2. Revalidated all completed images, including the second Portable warmup and Portable 60202. No measured Portable 60201 completed in pilot02. No 60202 completed in pilot01 for Portable.
+- Published experimental commits through 7db4324ce to blackwell-dev only. A full check_publish.py pass preceded the push. Main confirmed at 26f92c374. The pending TensorRT trunk test uses the existing GPU lease, bounded dynamic tile sizes, 4x-AnimeSharp and two complete 3328x4864 tensors.

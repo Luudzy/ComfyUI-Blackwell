@@ -137,3 +137,7 @@ Conclusion: native FP4 tensor cores are real (3-5x on large GEMMs) and are the o
 ## 2026-12-12 V2 audit
 
 Supersedes earlier daily quality claims and mixed totals. See [provenance and recovery](benchmarks/blackwell/results/INVERTED-CONDITIONING.md). A new paired pilot is in progress. HYPERSPEED remains E3. Stable profiles unchanged.
+
+## V2 checkpoint after restart
+
+Verified the user-requested stop of pilot02 during its third submission. Portable 60202 finished with all refinements in 74.770 s before the stop. The two partial sessions together cover all four profiles but are unsuitable for a pooled ranking. The machine restarted before the next session. The project was clean of active benchmark jobs and port 8190 was free. The first native block screen is recorded in results/rrdb_native_v2.json under benchmarks/blackwell.

@@ -1,0 +1,23 @@
+# HyperSpeed V3 measurements
+
+## BALANCED observations supplied by the user, 2026-12-13
+
+These are user timings on the RTX 5060 8 GB. The seed list and saved outputs were not supplied. Keep them separate from automated pilot data.
+
+| Workload | Total elapsed seconds |
+|---|---|
+| First render including loading | 68.45 |
+| Six original warm renders | 41.89, 38.47, 39.38, 42.78, 42.37, 40.49 |
+| Two reduced renders | 31.32, 28.92 |
+
+The six-run arithmetic mean is 40.8967 s. The 28.92 s observation used 20 / 16 / 10 steps with **one face and one eye** refined. Estimated sampling contributions were 12.27, 5.90 and 1.42 s. Subtracting these leaves 9.33 s. This includes all unassigned time. The distribution of that residual and the quality relative to 30 / 24 / 16 remain open. The two-eye target is a separate stratum.
+
+The user reported V5 Turbo FP16 with 28 blocks, 3988 MB staged, 280 LoRA patches, Qwen3 0.6B, WanVAE and 4x-AnimeSharp. Anima Booster 1.3.0, Impact 9.5, Subpack 1.3.6, FP16 accumulation, Kitchen attention, DynamicVRAM, cudaMallocAsync, two offload streams and 13054 MB pinned memory. Loading blackwell_pcache or blackwell_sage3_exp does not establish dispatch. Installed Python 3.13.12, torch 2.12.1+cu130, ComfyUI 0.48.0, Kitchen 0.2.43, AIMDO 0.6.2 and frontend 1.61.17. Triton and SageAttention packages were absent from the main venv.
+
+## Recovered native experiment
+
+The interrupted interactive session left a complete [23-block RRDB run](benchmarks/blackwell/results/rrdb_trunk_v2.json). The probe used one corrected diagnostic image before eye refinement. Three alternated warm repetitions per path include all six tiles, accumulation, the global skip and final upsampling to 3328×4864. Median eager 2.6157 s and TensorRT 1.6257 s. Engine build 120.18 s, load 1.80 s and context 336 MiB. Maximum rounded channel error was one code value. This is a stage measurement on one input. It excludes the rest of generation and PNG. Further validation is required before enabling it.
+
+## Timing incident
+
+In pilot01 BALANCED 60201, server 62.84 s versus client 83.494 s. The file mtime preceded the client's local PNG copy by 20.68 s. A 21.41 s gap in the client's 1 Hz resource monitor overlaps this interval. No browser participated. The records cannot distinguish event-loop delay, transport, client scheduling or an OS stall. Exclude this pair from speed estimates.

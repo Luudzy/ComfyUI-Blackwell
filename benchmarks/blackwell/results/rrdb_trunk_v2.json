@@ -1,0 +1,109 @@
+{
+  "trt": {
+    "version": "10.16.1.11",
+    "key": "a2d008a3c94f72a478e2e5e9b4882f22fe7c37cd5897464e7ca3e2d5c48bb8b5",
+    "build_s": 120.17625509999999,
+    "load_s": 1.7963053000000286,
+    "engine_bytes": 78267356,
+    "context_bytes": 352321536,
+    "layers": 646,
+    "builder_level": 2
+  },
+  "blocks": 23,
+  "torch": "2.12.1+cu130",
+  "device": "NVIDIA GeForce RTX 5060",
+  "times_s": {
+    "eager": [
+      2.6315013999999906,
+      2.6156716999999503,
+      2.6101520999999934
+    ],
+    "trt": [
+      1.6369098000000122,
+      1.622374499999978,
+      1.6257152999999676
+    ]
+  },
+  "snapshots": [
+    {
+      "path": "eager",
+      "peak_torch": 2263832576,
+      "temperature": 55,
+      "device_mib": 4813,
+      "free_ram_mib": 19935,
+      "disk_free_mib": 46484
+    },
+    {
+      "path": "trt",
+      "peak_torch": 2330941440,
+      "temperature": 58,
+      "device_mib": 4818,
+      "free_ram_mib": 19735,
+      "disk_free_mib": 46484
+    },
+    {
+      "path": "trt",
+      "peak_torch": 2330941440,
+      "temperature": 58,
+      "device_mib": 4818,
+      "free_ram_mib": 19715,
+      "disk_free_mib": 46484
+    },
+    {
+      "path": "eager",
+      "peak_torch": 2263832576,
+      "temperature": 56,
+      "device_mib": 4826,
+      "free_ram_mib": 19691,
+      "disk_free_mib": 46484
+    },
+    {
+      "path": "eager",
+      "peak_torch": 2263832576,
+      "temperature": 58,
+      "device_mib": 4811,
+      "free_ram_mib": 19672,
+      "disk_free_mib": 46484
+    },
+    {
+      "path": "trt",
+      "peak_torch": 2330941440,
+      "temperature": 52,
+      "device_mib": 4821,
+      "free_ram_mib": 19659,
+      "disk_free_mib": 46484
+    }
+  ],
+  "shapes": [
+    [
+      256,
+      352
+    ],
+    [
+      256,
+      512
+    ],
+    [
+      512,
+      352
+    ],
+    [
+      512,
+      512
+    ]
+  ],
+  "feature_comparison": {
+    "exact": false,
+    "max_abs": 0.004087924957275391,
+    "relative_l2": 0.0002602248277980834
+  },
+  "output": {
+    "mae": 0.015170902013778687,
+    "max_abs": 1.0,
+    "fraction_over_one": 0.0
+  },
+  "median_s": {
+    "eager": 2.6156716999999503,
+    "trt": 1.6257152999999676
+  }
+}

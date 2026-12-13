@@ -17,8 +17,8 @@ import psutil
 from torch import nn
 
 
-def trt_block(trt, block, x, folder, level):
-    """Build one fixed FP16 engine directly from the 15 convolutions in an ESRGAN RRDB."""
+def trt_block(trt, block, x, folder, level, *, dynamic=False):
+    """Build an FP16 RRDB or a sequence of RRDBs with bounded spatial dimensions."""
     logger = trt.Logger(trt.Logger.WARNING)
     builder = trt.Builder(logger)
     network = builder.create_network(0)
@@ -30,7 +30,7 @@ def trt_block(trt, block, x, folder, level):
     params = []
     digest = hashlib.sha256()
     identity = (trt.__version__, torch.version.cuda, torch.cuda.get_device_name(),
-                torch.cuda.get_device_capability(), tuple(x.shape), str(x.dtype), level, "rrdb-v1")
+                torch.cuda.get_device_capability(), tuple(x.shape), str(x.dtype), level, dynamic, "rrdb-v2")
     digest.update(repr(identity).encode())
 
     def weights(value):
@@ -46,37 +46,50 @@ def trt_block(trt, block, x, folder, level):
         scaled = network.add_elementwise(y, factor, trt.ElementWiseOperation.PROD).get_output(0)
         return network.add_elementwise(scaled, skip, trt.ElementWiseOperation.SUM).get_output(0)
 
-    inp = network.add_input("features", trt.float16, tuple(x.shape))
-    y = inp
-    for rdb in (block.RDB1, block.RDB2, block.RDB3):
-        if rdb.conv1x1 is not None:
-            raise ValueError("unsupported ESRGAN+ residual")
-        features = [y]
-        for i in range(1, 6):
-            layers = [m for m in getattr(rdb, f"conv{i}").modules() if not list(m.children())]
-            conv = layers[0]
-            if not (isinstance(conv, nn.Conv2d) and conv.kernel_size == (3, 3) and conv.stride == (1, 1)
-                    and conv.padding == (1, 1) and conv.dilation == (1, 1) and conv.groups == 1):
-                raise ValueError("unsupported convolution")
-            if len(features) > 1:
-                cat = network.add_concatenation(features)
-                cat.axis = 1
-                y = cat.get_output(0)
-            layer = network.add_convolution_nd(y, conv.out_channels, conv.kernel_size, weights(conv.weight), weights(conv.bias))
-            layer.padding_nd = conv.padding
-            y = layer.get_output(0)
-            if i != 5:
-                if len(layers) != 2 or not isinstance(layers[1], nn.LeakyReLU):
-                    raise ValueError("expected LeakyReLU")
-                act = network.add_activation(y, trt.ActivationType.LEAKY_RELU)
-                act.alpha = layers[1].negative_slope
-                digest.update(repr(act.alpha).encode())
-                y = act.get_output(0)
-                features.append(y)
-            elif len(layers) != 1:
-                raise ValueError("unexpected activation on residual output")
-        y = residual(y, features[0])
-    result = residual(y, inp)
+    def append_block(block, inp):
+        y = inp
+        for rdb in (block.RDB1, block.RDB2, block.RDB3):
+            if rdb.conv1x1 is not None:
+                raise ValueError("unsupported ESRGAN+ residual")
+            features = [y]
+            for i in range(1, 6):
+                layers = [m for m in getattr(rdb, f"conv{i}").modules() if not list(m.children())]
+                conv = layers[0]
+                if not (isinstance(conv, nn.Conv2d) and conv.kernel_size == (3, 3) and conv.stride == (1, 1)
+                        and conv.padding == (1, 1) and conv.dilation == (1, 1) and conv.groups == 1):
+                    raise ValueError("unsupported convolution")
+                if len(features) > 1:
+                    cat = network.add_concatenation(features)
+                    cat.axis = 1
+                    y = cat.get_output(0)
+                layer = network.add_convolution_nd(y, conv.out_channels, conv.kernel_size, weights(conv.weight), weights(conv.bias))
+                layer.padding_nd = conv.padding
+                y = layer.get_output(0)
+                if i != 5:
+                    if len(layers) != 2 or not isinstance(layers[1], nn.LeakyReLU):
+                        raise ValueError("expected LeakyReLU")
+                    act = network.add_activation(y, trt.ActivationType.LEAKY_RELU)
+                    act.alpha = layers[1].negative_slope
+                    digest.update(repr(act.alpha).encode())
+                    y = act.get_output(0)
+                    features.append(y)
+                elif len(layers) != 1:
+                    raise ValueError("unexpected activation on residual output")
+            y = residual(y, features[0])
+        return residual(y, inp)
+
+    shape = tuple(x.shape)
+    if dynamic:
+        bounds = (shape[:2] + (256, 352), shape, shape)
+        profile = builder.create_optimization_profile()
+        profile.set_shape("features", *bounds)
+        if tuple(map(tuple, profile.get_shape("features"))) != bounds:
+            raise RuntimeError("invalid tile bounds")
+        config.add_optimization_profile(profile)
+        shape = shape[:2] + (-1, -1)
+    result = network.add_input("features", trt.float16, shape)
+    for module in block if isinstance(block, (tuple, list)) else (block,):
+        result = append_block(module, result)
     result.name = "result"
     network.mark_output(result)
     result.dtype = trt.float16
@@ -92,14 +105,23 @@ def trt_block(trt, block, x, folder, level):
     engine = runtime.deserialize_cuda_engine(plan)
     context = engine.create_execution_context()
     load = perf_counter() - started
-    buf = torch.empty_like(x, memory_format=torch.contiguous_format)
     info = dict(version=trt.__version__, key=digest.hexdigest(), build_s=build, load_s=load,
                 engine_bytes=len(bytes(plan)), context_bytes=engine.device_memory_size_v2,
                 layers=engine.num_layers, builder_level=level)
     (folder / "build.json").write_text(json.dumps(info, indent=2))
 
     def execute(data):
+        if data.dtype != x.dtype or data.device != x.device or data.shape[:2] != x.shape[:2]:
+            raise ValueError("incompatible input")
+        if dynamic:
+            if not all(a <= n <= b for n, a, b in zip(data.shape, bounds[0], bounds[2])):
+                raise ValueError("unsupported tile")
+            if not context.set_input_shape("features", tuple(data.shape)):
+                raise RuntimeError("TensorRT rejected tile")
+        elif data.shape != x.shape:
+            raise ValueError("unexpected tile size")
         src = data.contiguous()
+        buf = torch.empty_like(src)
         if not context.set_tensor_address("features", src.data_ptr()) or not context.set_tensor_address("result", buf.data_ptr()):
             raise RuntimeError("TensorRT bindings failed")
         if not context.execute_async_v3(torch.cuda.current_stream().cuda_stream):
@@ -160,6 +182,67 @@ def snapshot():
                 disk_free_mib=psutil.disk_usage(str(Path.cwd())).free >> 20)
 
 
+def trunk_screen(args, model, image):
+    # Leave the first/last convolutions, global shortcut and upsampling in Spandrel.
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    sys.path.insert(0, str(args.trt.resolve()))
+    import comfy.utils
+    import tensorrt_bindings as trt
+
+    layers = model.model
+    trunk = list(layers[1].sub.children())
+    if model.shuffle_factor or not all(type(m).__name__ == "RRDB" for m in trunk[:-1]):
+        raise ValueError("expected RRDBNet without pixel unshuffle")
+    blocks, tail = trunk[:-1], trunk[-1]
+    model.to("cuda")
+    sample = image.new_empty((1, 64, 512, 512), dtype=torch.float16)
+    fast, resources, info = trt_block(trt, blocks, sample, args.out, args.level, dynamic=True)
+    post = layers[2:]
+    tile_shapes = set()
+
+    def upscale(use_engine):
+        def tile(x):
+            x = x.float().contiguous(memory_format=torch.channels_last)
+            tile_shapes.add(tuple(x.shape[-2:]))
+            with torch.autocast("cuda", dtype=torch.float16):
+                if use_engine:
+                    h = layers[0](x)
+                    out = post(h + tail(fast(h)))
+                else:
+                    out = model(x)
+            return out.float().clamp_(0, 1)
+
+        return comfy.utils.tiled_scale(image, tile, tile_x=512, tile_y=512, overlap=32, upscale_amount=4)
+
+    result = dict(trt=info, blocks=len(blocks), torch=torch.__version__, device=torch.cuda.get_device_name(),
+                  times_s={"eager": [], "trt": []}, snapshots=[])
+    reference = upscale(False)
+    candidate = upscale(True)
+    if tuple(reference.shape) != (1, 3, 4864, 3328) or candidate.shape != reference.shape:
+        raise ValueError("wrong output shape")
+    result["shapes"] = sorted(tile_shapes)
+    result["feature_comparison"] = compare(reference, candidate)
+    byte_delta = ((reference * 255).round() - (candidate * 255).round()).abs()
+    result["output"] = dict(mae=byte_delta.mean().item(), max_abs=byte_delta.max().item(),
+                            fraction_over_one=(byte_delta > 1).float().mean().item())
+    for use_engine in (False, True, True, False, False, True):
+        torch.cuda.synchronize()
+        torch.cuda.reset_peak_memory_stats()
+        then = perf_counter()
+        out = upscale(use_engine)
+        torch.cuda.synchronize()
+        elapsed = perf_counter() - then
+        key = "trt" if use_engine else "eager"
+        result["times_s"][key].append(elapsed)
+        result["snapshots"].append(dict(path=key, peak_torch=torch.cuda.max_memory_allocated(), **snapshot()))
+        if not torch.equal(out, candidate if use_engine else reference):
+            raise ValueError("repeatability failed")
+        print(key, round(elapsed, 4), flush=True)
+    result["median_s"] = {k: median(v) for k, v in result["times_s"].items()}
+    (args.out / "metrics.json").write_text(json.dumps(result, indent=2))
+    print(result["median_s"], result["output"], flush=True)
+
+
 def screen(args):
     if torch.cuda.get_device_capability() != (12, 0):
         raise RuntimeError("expected SM120")
@@ -169,12 +252,15 @@ def screen(args):
     model = ModelLoader().load_from_state_dict(weights).eval().model
     block = next(m for m in model.modules() if type(m).__name__ == "RRDB")
     first = next(m for m in model.modules() if isinstance(m, nn.Conv2d))
-    first = first.to("cuda", dtype=torch.float16, memory_format=torch.channels_last)
-    block = block.to("cuda", dtype=torch.float16, memory_format=torch.channels_last)
     with Image.open(args.source) as im:
         if im.size != (832, 1216):
             raise ValueError("expected pre-upscale image")
-        image = torch.from_numpy(np.array(im.convert("RGB"))).permute(2, 0, 1)[None].cuda().half() / 255
+        image = torch.from_numpy(np.array(im.convert("RGB"))).permute(2, 0, 1)[None].cuda().float() / 255
+    if args.trunk:
+        return trunk_screen(args, model, image)
+    image = image.half()
+    first = first.to("cuda", dtype=torch.float16, memory_format=torch.channels_last)
+    block = block.to("cuda", dtype=torch.float16, memory_format=torch.channels_last)
     inputs = [first(image[:, :, i:i + args.tile, :args.tile].contiguous(memory_format=torch.channels_last)).detach() for i in (0, 480)]
     x = inputs[0]
     refs = [block(t).detach() for t in inputs]
@@ -224,6 +310,7 @@ if __name__ == "__main__":
     parser.add_argument("--level", type=int, choices=range(6), default=2)
     parser.add_argument("--tile", type=int, choices=(128, 256, 512), default=512)
     parser.add_argument("--profile", action="store_true")
+    parser.add_argument("--trunk", action="store_true")
     torch.set_grad_enabled(False)
     args = parser.parse_args()
     owner = Path(__file__).resolve().parent / "handoff" / "owner.py"
