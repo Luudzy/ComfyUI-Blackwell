@@ -85,6 +85,8 @@ def load(folder, *, allow_interrupted=False):
         require(verify_sampling(section, graph) == [row["face"], row["eye"]], "stage evidence")
         if folder.name in spectral.PROFILES:
             row["dispatch"] = spectral.dispatch(section, graph, folder.name)
+            if folder.name == "W8QKV":
+                row["kernel"] = spectral.verify_w8_trace(section, i == 0)
         if folder.name == "SAM1":
             row["sam"] = verify_sam(section, row["eye"])
         if folder.name == "KV64":

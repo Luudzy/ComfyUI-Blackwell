@@ -142,7 +142,7 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False, compa
         env["BLACKWELL_PNG_PROBE"] = "4"
     if profile == "PCACHE_K":
         cmd.append("blackwell_pcache")
-    if profile in GUARDED or profile in TRT or profile in spectral.MODES or profile in ("VAE2D", "PNG4", "BLEND", "KV64", "SAM1", "PROTECTED"):
+    if profile in GUARDED or profile in TRT or profile in spectral.MODES or profile in ("W8QKV", "VAE2D", "PNG4", "BLEND", "KV64", "SAM1", "PROTECTED"):
         with extra.open("a", encoding="utf-8") as paths:
             paths.write(f"guarded:\n  custom_nodes: {(Path(__file__).parent / 'experimental_nodes').resolve().as_posix()}\n")
         cmd.append("blackwell_detector" if profile == "PROTECTED" else "blackwell_v2")

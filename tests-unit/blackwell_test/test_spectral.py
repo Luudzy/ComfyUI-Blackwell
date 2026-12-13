@@ -150,3 +150,77 @@ def test_single_frame_causal_slice(kernel, groups, stride):
     expected = original(padded, layer.weight, layer.bias)
     torch.testing.assert_close(fn(x, layer.weight, layer.bias, "causal_zero"), expected)
     torch.testing.assert_close(fn(padded, layer.weight, layer.bias), expected, rtol=0, atol=0)
+
+
+def test_packed_projection_lifetime():
+    from qkv_study import State, sampler, _ACTIVE
+
+    patcher = SimpleNamespace(patches_uuid=1)
+    model = SimpleNamespace(current_patcher=patcher)
+    layer = object()
+    x = torch.randn(1, 8, 4)
+
+    def pack(_, x):
+        return (x.clone(),)
+
+    state = State(model, False)
+    first = state.resolve(layer, x, pack)
+    assert state.resolve(layer, x, pack) is first and state.packs == 1
+    patcher.patches_uuid = 2
+    assert state.resolve(layer, x, pack) is not first and state.packs == 2
+    assert state.resolve(layer, x.half(), pack)[0].dtype == torch.float16
+    patcher.current_hooks = {"active"}
+    assert state.resolve(layer, x, pack) is None and state.packed is None
+    patcher.current_hooks = None
+    seen = []
+
+    class Failing:
+        wrappers = (1,)
+
+        def __call__(self, *args):
+            active = _ACTIVE.get()
+            seen.append(active)
+            active.resolve(layer, x, pack)
+            raise ValueError("interrupted")
+
+    wrapper = sampler()
+    for _ in range(2):
+        with pytest.raises(ValueError, match="interrupted"):
+            wrapper(Failing(), SimpleNamespace(inner_model=model), None, {"model_options": {}})
+        assert _ACTIVE.get() is None and seen[-1].packed is None
+    assert seen[0] is not seen[1]
+
+
+def test_projection_reuses_original_postprocessing():
+    from qkv_study import split_and_normalize
+
+    class Layer:
+        n_heads, head_dim = 2, 3
+        q_norm, k_norm, v_norm = torch.nn.Identity(), torch.nn.Identity(), torch.nn.Identity()
+
+        def compute_qkv(self, x, context, rope, opts):
+            assert context is None and self.is_selfattn and opts["ok"]
+            return self.q_norm(self.q_proj(x)) + rope, self.k_norm(self.k_proj(x)), self.v_norm(self.v_proj(x))
+
+    layer = Layer()
+    x = torch.randn(1, 5, 6)
+    ref = (x + 4, x - 3, -x)
+    qkv = torch.cat([x, ref[1], ref[2]], dim=-1)
+    torch.testing.assert_close(split_and_normalize(layer.compute_qkv, layer, x, qkv, 4, {"ok": True}), ref)
+    base = workflow(B / "v5-reference.json", "PNG1", steps=(20, 16, 10))
+    log = "Blackwell W8 calls=20 packs=1 bypass=0 bytes=12582912"
+    assert dispatch(log, base, "W8QKV")["full"] == 20
+    for bad in (log * 2, log.replace("bypass=0", "bypass=1"), log.replace("packs=1", "packs=2")):
+        with pytest.raises(ValueError):
+            dispatch(bad, base, "W8QKV")
+
+
+def test_w8_profiler_dispatch():
+    from spectral_profiles import verify_w8_trace
+
+    line = "Blackwell W8 trace rows=7904 events=2 quant=1 cutlass_i8=1 l2=0.0097290"
+    assert verify_w8_trace(line, True)["cutlass_i8"] == 1
+    assert verify_w8_trace("", False) is None
+    for log, cold in [(line, False), ("", True), (line.replace("cutlass_i8=1", "cutlass_i8=0"), True)]:
+        with pytest.raises(ValueError):
+            verify_w8_trace(log, cold)

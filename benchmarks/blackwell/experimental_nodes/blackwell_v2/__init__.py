@@ -89,6 +89,32 @@ class BlackwellSpectral(io.ComfyNode):
         return io.NodeOutput(patched)
 
 
+class BlackwellQKVStudy(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        return io.Schema(node_id="BlackwellQKVStudy", display_name="Anima block 0 W8A8 (E3)",
+                         category="blackwell/experimental", is_experimental=True,
+                         inputs=[io.Model.Input("model")], outputs=[io.Model.Output()])
+
+    @classmethod
+    def execute(cls, model):
+        from comfy.ldm.cosmos.predict2 import Attention
+        from .qkv_study import sampler, specialize
+
+        if (type(model.model.diffusion_model).__name__ != "Anima" or model.object_patches
+                or model.get_all_wrappers(WrappersMP.SAMPLER_SAMPLE)
+                or model.get_all_wrappers(WrappersMP.DIFFUSION_MODEL)
+                or "model_function_wrapper" in model.model_options):
+            raise ValueError("Expected the unwrapped Anima benchmark model")
+        layer = model.model.diffusion_model.blocks[0].self_attn
+        if type(layer) is not Attention or not layer.is_selfattn or layer.n_heads * layer.head_dim != 2048:
+            raise ValueError("Expected the V5 projection layout")
+        result = model.clone()
+        result.add_object_patch("diffusion_model.blocks.0.self_attn.compute_qkv", specialize(layer))
+        result.add_wrapper_with_key(WrappersMP.SAMPLER_SAMPLE, "blackwell_qkv", sampler())
+        return io.NodeOutput(result)
+
+
 class BlackwellSpatialVAE(io.ComfyNode):
     @classmethod
     def define_schema(cls):
@@ -104,7 +130,8 @@ class BlackwellSpatialVAE(io.ComfyNode):
 
 class BenchmarkExtension(ComfyExtension):
     async def get_node_list(self):
-        result = [BlackwellGuardedCache, BlackwellTrtUpscale, BlackwellSamRegions, BlackwellSpectral, BlackwellSpatialVAE]
+        result = [BlackwellGuardedCache, BlackwellTrtUpscale, BlackwellSamRegions, BlackwellSpectral,
+                  BlackwellQKVStudy, BlackwellSpatialVAE]
         if os.environ.get("BLACKWELL_KV_PROBE") == "64":
             from comfy.ldm.cosmos.predict2 import Attention
             from .conditioning_kv import with_kv

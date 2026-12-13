@@ -5,7 +5,7 @@ from recover_dm import require
 
 MODES = {"SPEC_HEAD": "hidden", "SPEC_OUT": "output", "SPEC_H8": "hidden8", "SPEC_O8": "output8",
          "SPEED50": "dct50", "SPEED75": "dct75"}
-PROFILES = (*MODES, "PCACHE_K", "TEA_K", "VAE2D")
+PROFILES = (*MODES, "PCACHE_K", "TEA_K", "VAE2D", "W8QKV")
 
 
 def install(graph, profile):
@@ -22,7 +22,9 @@ def install(graph, profile):
             graph[node]["inputs"]["vae"] = ["spatial", 0]
         return
     params = {"model": k["model"]}
-    if profile == "PCACHE_K":
+    if profile == "W8QKV":
+        kind = "BlackwellQKVStudy"
+    elif profile == "PCACHE_K":
         kind = "BlackwellPredictiveStepCache"
         params.update(threshold=0.20, mode="hold", early_factor=0.4, late_factor=1.8, budget=1.2, telemetry=True)
     elif profile == "TEA_K":
@@ -38,6 +40,12 @@ def install(graph, profile):
 
 def dispatch(section, graph, profile):
     n = graph["2"]["inputs"]["steps"]
+    if profile == "W8QKV":
+        calls = re.findall(r"Blackwell W8 calls=(\d+) packs=(\d+) bypass=(\d+) bytes=(\d+)", section)
+        require(len(calls) == 1, "missing W8 dispatch")
+        full, packs, bypass, size = map(int, calls[0])
+        require(full == n and packs == 1 and not bypass and size > 0, "unexpected W8 fallback or repack")
+        return dict(full=full, packs=packs, weight_bytes=size)
     if profile == "VAE2D":
         encodes = section.count("Blackwell spatial VAE encoder.conv1")
         decodes = section.count("Blackwell spatial VAE decoder.conv1")
@@ -71,3 +79,14 @@ def dispatch(section, graph, profile):
     require(scale == int(profile[-2:]) / 100 and 0 < small <= full and small + full == n == calls == total
             and 0 < sigma < aligned < 1, "unexpected progressive schedule")
     return dict(low=int(small), full=int(full), sigma=sigma, aligned=aligned)
+
+
+def verify_w8_trace(section, cold):
+    events = re.findall(r"Blackwell W8 trace rows=(\d+) events=(\d+) quant=(\d+) cutlass_i8=(\d+) l2=([\d.]+)",
+                        section)
+    require(len(events) == int(cold), "expected one cold trace and no warm profiler overhead")
+    if events:
+        rows, total, quant, gemms, error = events[0]
+        require((int(rows), int(total), int(quant), int(gemms)) == (7904, 2, 1, 1)
+                and 0 <= float(error) < 1, "unverified Kitchen W8A8 kernel")
+        return dict(rows=int(rows), quant=1, cutlass_i8=1, relative_l2=float(error))
