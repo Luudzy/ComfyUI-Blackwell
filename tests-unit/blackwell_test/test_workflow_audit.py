@@ -86,3 +86,16 @@ def test_runner_detects_exact_benchmark_negative_without_printing_prompts():
     api["3"]["inputs"]["text"] = wa.NEGATIVE
     assert wa.problems(api)
     assert wa.NEGATIVE not in str(wa.problems(api))
+
+@pytest.mark.parametrize("fields", [["auto"], [1, "auto"], [-1, "RGB (3 channels)"], [9, "RGBA (4 channels)"]])
+def test_save_widgets_keep_channels_and_compression_separate(fields):
+    node = wa.benchmark_png(["not-published", "png", "8-bit", "sRGB", *fields])
+    assert node["filename_prefix"] == "bw"
+    assert node["format.channels"] == fields[-1]
+    assert node.get("format.compression_level") == (fields[0] if len(fields) == 2 else None)
+
+
+@pytest.mark.parametrize("fields", [[True, "auto"], [10, "auto"], ["auto", 1], [0], ["auto", "extra"]])
+def test_unrecognized_save_layout_fails_closed(fields):
+    with pytest.raises(ValueError):
+        wa.benchmark_png(["name", "png", "8-bit", "sRGB", *fields])

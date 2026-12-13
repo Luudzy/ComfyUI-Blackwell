@@ -20,7 +20,7 @@ os.environ["CUDA_VISIBLE_DEVICES"] = "-1"
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comfy_flags import init_flags  # noqa: E402
-from workflow_audit import NEGATIVE, assign_prompts, ui_sources  # noqa: E402
+from workflow_audit import NEGATIVE, assign_prompts, benchmark_png, ui_sources  # noqa: E402
 
 init_flags("--cpu")
 import nodes  # noqa: E402
@@ -83,10 +83,10 @@ def main():
             k += 1
             if name in ("seed", "noise_seed") and k < len(wv) and wv[k] in ("randomize", "fixed", "increment", "decrement"):
                 k += 1
-        if t == "SaveImageAdvanced":  # V3 dynamic combo: UI widgets are [prefix, format, *options of that format]
-            inputs["filename_prefix"] = "bw"
-            inputs["format"] = wv[1]
-            inputs["format.bit_depth"], inputs["format.input_color_space"], inputs["format.channels"] = wv[2], wv[3], wv[4]
+        if t == "SaveImageAdvanced":
+            if linked - {"images"}:
+                raise ValueError("linked save settings require explicit conversion")
+            inputs.update(benchmark_png(wv))
         if t == "LoraLoader":
             name, sm, sc = (loras[lora_i] + ["1", "1"])[:3] if lora_i < len(loras) else (None, 0, 0)
             lora_i += 1

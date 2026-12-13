@@ -7,6 +7,21 @@ ROLES = ("positive", "negative")
 NEGATIVE = "worst quality, low quality, blurry, jpeg artifacts"
 
 
+def benchmark_png(widgets):
+    """Decode the two known SaveImageAdvanced layouts, replacing the source filename."""
+    if (len(widgets) not in (5, 6) or widgets[1] != "png" or widgets[2] not in ("8-bit", "16-bit")
+            or widgets[3] != "sRGB" or widgets[-1] not in ("auto", "grayscale (1 channel)",
+                                                         "RGB (3 channels)", "RGBA (4 channels)")):
+        raise ValueError("unsupported SaveImageAdvanced PNG widgets")
+    result = {"filename_prefix": "bw", "format": "png", "format.bit_depth": widgets[2],
+              "format.input_color_space": widgets[3], "format.channels": widgets[-1]}
+    if len(widgets) == 6:
+        if type(widgets[4]) is not int or not -1 <= widgets[4] <= 9:
+            raise ValueError("invalid PNG compression level")
+        result["format.compression_level"] = widgets[4]
+    return result
+
+
 def ui_sources(ui):
     """Resolve both LiteGraph link encodings, including UI-only reroutes."""
     nodes = {str(n["id"]): n for n in ui["nodes"]}
