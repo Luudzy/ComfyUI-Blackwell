@@ -1,4 +1,7 @@
 """Local-only benchmark nodes, outside the normal ComfyUI search path."""
+import os
+import sys
+
 from comfy.patcher_extension import WrappersMP
 from comfy_api.latest import ComfyExtension, io
 
@@ -36,4 +39,10 @@ class BenchmarkExtension(ComfyExtension):
 
 
 async def comfy_entrypoint():
+    if os.environ.get("BLACKWELL_PNG_PROBE") == "4":
+        from nodes import NODE_CLASS_MAPPINGS
+        from png_stripes import benchmark_encoder
+
+        images = sys.modules[NODE_CLASS_MAPPINGS["SaveImageAdvanced"].__module__]
+        images._encode_image = benchmark_encoder(images)
     return BenchmarkExtension()

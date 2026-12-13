@@ -149,3 +149,7 @@ Verified the user-requested stop of pilot02 during its third submission. Portabl
 ### Verified build checkpoint
 
 The experimental 20/16/10 pilot reached 26.073 s median for two seeds with one face and both eyes, with visible changes in the iris. Keep E3. The CPU PNG optimization passed byte comparisons and the 90-test focused suite. No ranking uses instrumented runs. The second TensorRT warmup stopped due to competing GPU activity. See DEVELOPMENT-CHECKPOINT.md for the next paired study. The [separate UI branch](https://github.com/Luudzy/ComfyUI-Blackwell/tree/experimental/native-ui-rust) has two compiled Windows programs and a tested loopback client.
+
+### CPU and workflow verification
+
+The 125-test suite covers the revised sampler cache, dynamic PNG options and parallel DEFLATE. The isolated CPU benchmark saved about 0.15 s per PNG with four stripes. The actual backend dispatched the encoder twice in an eight-output Rust probe. No change to production profile defaults. The 30/24/16 comparison and managed TensorRT run still require exclusive GPU access.

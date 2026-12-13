@@ -6,7 +6,7 @@ Updated 2026-12-13
 
 The engine branch is blackwell-dev. Stable main and blackwell-v0.1.2 remain at 26f92c374. The native UI lives on [experimental/native-ui-rust](https://github.com/Luudzy/ComfyUI-Blackwell/tree/experimental/native-ui-rust), separate from the backend checkout. Its status document is NATIVE-UI-STATUS.md. The original frontend remains available.
 
-[HyperSpeed V3](HYPERSPEED-V3-REPORT.md) contains the user observations, daily01, detail01, native01 and the PNG cast results. Native02 was interrupted during warmup due to GPU contention. The isolated server exited, the GPU lock was released and no completed image exists for this experiment. All measured caches are E3. Python regression suite passed 90 tests, Rust passed five plus CPU loopback probes.
+[HyperSpeed V3](HYPERSPEED-V3-REPORT.md) contains the user observations, daily01, detail01, native01 and the PNG cast results. Native02 was interrupted during warmup due to GPU contention. The isolated server exited, the GPU lock was released and no completed image exists for this experiment. All measured caches are E3. Python regression suite passed 125 tests, Rust passed eight plus CPU loopback probes. Cache state is local to each sampler call. The isolated PNG4 encoder passed a CPU screen and an eight-submission integration run. The Rust client also reconstructed both synthetic 18/20-node V5 graphs exactly in a dry run.
 
 The next GPU task is to compare 30/24/16 and 20/16/10 using one resident BALANCED server. Check ownership, process state, disk, available RAM, temperature, GPU activity and the dedicated-memory guard first. Wait for external GPU loads to finish. No other process should be stopped. From the root use the project venv.
 

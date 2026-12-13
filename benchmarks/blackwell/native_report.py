@@ -28,7 +28,9 @@ def deltas(left, right):
 def compare(path, reference, candidate):
     a, refs, _ = load(path / reference)
     b, rows, _ = load(path / candidate)
-    if candidate == "PNG1":
+    if reference == "PNG1" and candidate == "PNG4":
+        require(b["40"]["inputs"]["format.compression_level"] == 1, "PNG level")
+    elif candidate == "PNG1":
         require(b["40"]["inputs"].pop("format.compression_level") == 1, "PNG level")
     else:
         require(b["19"]["class_type"] == "BlackwellTrtUpscale", "upscaler")
@@ -55,8 +57,12 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("folder", type=Path)
     p.add_argument("--trt", choices=("TRT_KF", "TRT_STREAM"), default="TRT_KF")
+    p.add_argument("--png-stripes", action="store_true")
     args = p.parse_args()
     root = args.folder
+    if args.png_stripes:
+        print(json.dumps(compare(root, "PNG1", "PNG4"), indent=2))
+        raise SystemExit
     out = dict(build=json.loads((root / args.trt / "build.json").read_bytes()),
                rrdb=compare(root, "HYPERSPEED", args.trt))
     if (root / "BALANCED").exists():

@@ -48,6 +48,8 @@ def load(folder, *, allow_interrupted=False):
         seed = row["seed"]
         require(row["profile"] == folder.name and row["status"] == "success" and row["warmup"] == (i == 0), "status")
         require(verify_sampling(section, graph) == [row["face"], row["eye"]], "stage evidence")
+        if folder.name == "PNG4":
+            require(section.count("Blackwell PNG stripes=4 size=3328x4864") == 1, "missing parallel PNG dispatch")
         if folder.name in ("TRT_KF", "TRT_PNG", "TRT_STREAM"):
             require(f"Blackwell RRDB tiles=6 built={int(i == 0)}" in section and "RRDB fallback" not in section,
                     "TensorRT dispatch")
@@ -86,7 +88,7 @@ def report(path, profiles):
         if profile in ("TRT_KF", "TRT_PNG", "TRT_STREAM"):
             require(graph["19"]["class_type"] == "BlackwellTrtUpscale", "TensorRT upscaler")
             graph["19"]["class_type"] = "ImageUpscaleWithModel"
-        if profile in ("PNG1", "TRT_PNG"):
+        if profile in ("PNG1", "PNG4", "TRT_PNG"):
             require(graph["40"]["inputs"].pop("format.compression_level") == 1, "PNG")
         if profile in ("HYPERSPEED", "TRT_KF", "TRT_STREAM"):
             for nid, target, threshold in (("102", "2", 0.20), ("103", "24", 0.25)):

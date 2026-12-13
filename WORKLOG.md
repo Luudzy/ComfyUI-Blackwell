@@ -57,3 +57,9 @@ Validated 12 complete native01 rows against server logs, metadata, CRC and decod
 - Added a counterbalanced study planner and replay analyzer. No direct reference versus daily comparison has run yet.
 - Removed CPU int32 staging in PNG 8-bit output. Encoded bytes exactly matched the previous path in four full-resolution fixtures. 90 focused Python tests passed.
 - Native UI work is isolated in its own worktree. Rust build, Clippy, five unit tests, two CPU backend round trips and three fault scenarios passed. The first resource comparison ended early. No claims of UI parity.
+
+### 2026-12-13 · Cache isolation and parallel PNG
+
+- Scoped blackwell_pcache per sampler, disabled rejected extrapolation with an explicit warning and tested patch changes and interrupted runs.
+- Validated old and new SaveImageAdvanced PNG layouts. Four stripes saved 149 and 153 ms per CPU file on two fixtures including flush and sync. PNG4 remains a benchmark option.
+- 125 focused Python tests passed. Real CPU ComfyUI plus Rust exercised eight jobs, two cancellations and both 18/20-node benchmark graph reconstructions. No concurrent GPU benchmark.

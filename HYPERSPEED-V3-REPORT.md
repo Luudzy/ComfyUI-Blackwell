@@ -107,3 +107,18 @@ Use png_cast_probe.py with the two daily01 BALANCED PNGs, once without and once 
 The installed loader imports predictive_cache_node.py. The old closure retained tensors across sampler calls and treated any CFG batch containing branch 1 as one stream. The node now uses a per-call window released in finally. Keys track the model, patcher, weight patch revision, ordered conditioning UUIDs and branches, shape, device and dtype. Active hook schedules, controls, replaced attention or an existing model wrapper bypass reuse. A change in the model or data forces fresh evaluations. This is E3.
 
 Existing hold inputs remain valid. Their factors now apply by position in the actual sigma schedule, with drift and cumulative bounds and at most one consecutive reuse. The new guarded option keeps the limit constant and ignores the hold factors. Selecting the previously rejected linear mode logs a warning and leaves the input model alone. Earlier measurements stay tied to their original version. The 17 cache tests pass, including an interrupted sampler, two calls on a shared wrapper and a changing LoRA revision. The real CPU server loaded the revised node with the selected extensions. The earlier GUARD_KF timings used the benchmark node before this change. No GPU performance or quality result is attributed to the new loader.
+
+## Parallel output experiment
+
+The isolated PNG4 profile tests one zlib stream, four separately compressed stripes, level 1 and a vertical predictor. PNG4 changes the CPU RGB8 encoder for the benchmark server only. The graph remains identical to PNG1. No edits to installed nodes are required. Gray, RGBA, 16-bit, other compression levels and unsupported devices retain the standard path. Decoder verification, comparative pixel and metadata checks run outside the timed save. The report requires one affirmative dispatch per full-sized output.
+
+CPU-only [stage screen](benchmarks/blackwell/results/v3_png_stripes.json) with the two 3328 × 4864 BALANCED images converted back to planar float32. Four alternating passes, discard the first, two Torch threads, below-normal CPU priority, external graphics workload active. Measured through file flush, fsync and close, including metadata with non-ASCII text. E0 decoded pixels and PIL info dictionaries on these inputs. The files themselves differ.
+
+| Seed | PyAV level 1 | 2 stripes | 4 stripes | Additional bytes with 4 |
+|---|---:|---:|---:|---:|
+| 70301 | 632.4 ms | 611.9 ms | 483.5 ms | 196,532 |
+| 70302 | 611.4 ms | 600.3 ms | 458.7 ms | 225,131 |
+
+The actual CPU backend and Rust client exercised two 384 × 256 parallel outputs and six standard outputs. The test checked the explicit dispatch log, original prompt, embedded workflow when present and successful decode. A future full GPU run can use paired_v2.py png01 --daily --profiles PNG1 PNG4 --seeds 70300 70301 70302 and native_report.py .blackwell-runs/v3/png01 --png-stripes. Do not count this estimate as a measured end-to-end gain.
+
+The daily converter also recognizes the previous five PNG widgets and the six-field layout with compression before channels. Both reject ambiguous combinations. Existing measured graphs specify their saved format directly.
