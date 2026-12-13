@@ -116,3 +116,25 @@ def test_png_compression_preserves_pixels_and_prompt(dirs, monkeypatch):
         assert default.tobytes() == fast.tobytes()
         assert default.text == fast.text
         assert "prompt" in fast.text
+
+
+@pytest.mark.parametrize("channels", [1, 3, 4])
+@pytest.mark.parametrize("dtype", [torch.float16, torch.bfloat16, torch.float32, torch.float64])
+def test_png_cpu_truncation_keeps_source_and_boundaries(channels, dtype):
+    values = torch.tensor([float("nan"), float("inf"), -float("inf"), -3.2, 0, 0.5/255, 1.5/255, 0.5, 1.0, 1.01], dtype=dtype)
+    values = torch.cat((values, torch.arange(256, dtype=dtype) / 255))
+    planar = values.repeat(channels, 2, 1).movedim(0, -1)
+    for image in (planar, planar.contiguous(), planar[:, ::2, :]):
+        initial = image.clone()
+        expected = (initial * 255.0).clamp(0, 255.0).int().numpy().astype(np.uint8)
+        spec = nodes_images._FORMAT_SPECS[("png", "8-bit", channels)]
+        assert np.array_equal(nodes_images._png_pixels(image, spec), expected)
+        torch.testing.assert_close(image, initial, equal_nan=True, rtol=0, atol=0)
+
+
+@pytest.mark.parametrize("channels", [1, 3, 4])
+def test_png_16_bit_quantization_unchanged(channels):
+    t = torch.linspace(-1, 2, 512 * channels).view(16, 32, channels)
+    spec = nodes_images._FORMAT_SPECS[("png", "16-bit", channels)]
+    expected = (t * 65535.0).clamp(0, 65535.0).int().numpy().astype(np.uint16)
+    assert np.array_equal(nodes_images._png_pixels(t, spec), expected)

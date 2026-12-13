@@ -1964,6 +1964,15 @@ def _write_asset_preview(linear: torch.Tensor) -> dict | None:
         return None
 
 
+def _png_pixels(image: torch.Tensor, spec: dict) -> np.ndarray:
+    # Only mutate the multiplication result. Saturated 8-bit CPU pixels can
+    # truncate directly without a full int32 tensor and a second NumPy copy.
+    if image.device.type == "cpu" and spec["dtype"] == np.uint8:
+        return (image * spec["scale"]).clamp_(0, spec["scale"]).to(torch.uint8).numpy()
+    scaled = (image * spec["scale"]).clamp(0, spec["scale"])
+    return scaled.to(torch.int32).cpu().numpy().astype(spec["dtype"])
+
+
 def _encode_image(
     img_tensor: torch.Tensor,
     file_format: str,
@@ -2008,8 +2017,7 @@ def _encode_image(
         img_np = img_tensor.cpu().numpy().astype(np.float32)
     else:
         # PNG path: quantize to integer range.
-        scaled = (img_tensor * spec["scale"]).clamp(0, spec["scale"])
-        img_np = scaled.to(torch.int32).cpu().numpy().astype(spec["dtype"])
+        img_np = _png_pixels(img_tensor, spec)
 
     # Encode directly via CodecContext. PyAV's `image2` muxer does NOT write to
     # BytesIO (it expects a real file path), so we bypass the container entirely.

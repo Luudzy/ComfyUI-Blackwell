@@ -86,3 +86,18 @@ For later two-arm trials use a single --compare option such as k=18, face=14, ey
 ## Contention incident
 
 The second TensorRT experiment native02 began its first warmup before an unrelated game started using the GPU. Windows reported concurrent activity from the game and the benchmark server. Only the isolated server was stopped. No completed prompt or compiled engine exists for native02. Keep its partial trace locally and exclude the run. The paired runner now checks Windows dedicated-memory counters before work and during monitoring. A foreign process with at least 768 MiB will stop the benchmark. This guard is a memory heuristic for this 8 GB test system. It cannot identify all competing activity. Confirm available resources before starting a new series.
+
+## CPU PNG path · 8-bit conversion
+
+The in-memory 8-bit CPU path now quantizes directly into uint8 and clamps the multiplication result in place. One RGB int32 tensor at 3328 × 4864 would occupy 194,248,704 bytes (185.25 MiB). The input stays unmodified. The 16-bit and non-CPU branches retain their prior conversion. The compression selection and metadata pipeline are unchanged.
+
+Use png_cast_probe.py with the two daily01 BALANCED PNGs, once without and once with --encode. CPU only, two PyTorch threads, below-normal priority, four orders AB, BA, AB, BA with the first pair discarded. A separate graphics workload was active during this CPU screen. Inputs were decoded to float32 and rearranged in memory. These are per-stage observations without disk I/O or model inference.
+
+| Seed and memory layout | Previous cast ms | Direct ms | Previous level-1 encode with metadata ms | Direct ms |
+|---|---:|---:|---:|---:|
+| 70301 planar | 88.4 | 53.8 | 614.9 | 581.0 |
+| 70301 packed | 85.0 | 48.5 | 552.8 | 504.5 |
+| 70302 planar | 85.9 | 46.5 | 627.6 | 572.4 |
+| 70302 packed | 83.0 | 47.4 | 543.3 | 515.6 |
+
+[Cast traces](benchmarks/blackwell/results/v3_png_cast.json) and [encode traces](benchmarks/blackwell/results/v3_png_encode.json) verified byte equality for both layouts on both input images. E0 for this fixture. No extrapolation to the full workflow. Regression tests include grayscale/RGB/RGBA, fp16/bf16/fp32/fp64, non-contiguous inputs, extrema and 16-bit controls.
