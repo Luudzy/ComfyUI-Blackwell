@@ -48,9 +48,24 @@ class BlackwellTextKV(io.ComfyNode):
         return io.NodeOutput(patched)
 
 
+class BlackwellSamRegions(io.ComfyNode):
+    @classmethod
+    def define_schema(cls):
+        sam = io.Custom("SAM_MODEL")
+        return io.Schema(node_id="BlackwellSamRegions", display_name="Scoped SAM regions (E3)",
+                         category="blackwell/experimental", is_experimental=True,
+                         inputs=[sam.Input("sam_model")], outputs=[sam.Output()])
+
+    @classmethod
+    def execute(cls, sam_model):
+        from impact import core
+        from .sam_regions import for_regions
+        return io.NodeOutput(for_regions(sam_model, core))
+
+
 class BenchmarkExtension(ComfyExtension):
     async def get_node_list(self):
-        result = [BlackwellGuardedCache, BlackwellTrtUpscale]
+        result = [BlackwellGuardedCache, BlackwellTrtUpscale, BlackwellSamRegions]
         if os.environ.get("BLACKWELL_KV_PROBE") == "64":
             from comfy.ldm.cosmos.predict2 import Attention
             from .conditioning_kv import with_kv

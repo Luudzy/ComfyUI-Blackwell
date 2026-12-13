@@ -1,5 +1,6 @@
 """Replay corrected pre-eye PNGs on CPU. Measure SAM mask calls only, without sampling or GPU work."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -43,6 +44,15 @@ def replay(args, work):
     def count(_module, _inputs, _outputs):
         calls.append(1)
 
+    original = core.sam_predict
+    per_box = []
+
+    def collect(*args, **kwargs):
+        selected = original(*args, **kwargs)
+        per_box.append([hashlib.sha256(np.ascontiguousarray(m)).hexdigest() for m in selected])
+        return selected
+
+    core.sam_predict = collect
     hook = model.image_encoder.register_forward_hook(count)
     try:
         for i, seed in enumerate(args.seeds):
@@ -55,11 +65,12 @@ def replay(args, work):
                                   config["bbox_crop_factor"], config["drop_size"])
             finally:
                 det.setAux(None)
-            masks = {}
+            masks, regions = {}, {}
             row = dict(seed=seed, warmup=i == 0, boxes=len(segs[1]))
             for tag in (["original", "shared"] if i % 2 == 0 else ["shared", "original"]):
                 sam = model if tag == "original" else shared
                 calls.clear()
+                per_box.clear()
                 start = time.perf_counter()
                 masks[tag] = core.make_sam_mask(sam, segs, image, config["sam_detection_hint"],
                                                config["sam_dilation"], config["sam_threshold"],
@@ -67,12 +78,17 @@ def replay(args, work):
                                                config["sam_mask_hint_use_negative"])
                 elapsed = time.perf_counter() - start
                 assert len(calls) == (len(segs[1]) if tag == "original" else int(bool(segs[1])))
+                assert len(per_box) == len(segs[1])
+                regions[tag] = per_box.copy()
                 row[tag] = dict(seconds=elapsed, encodes=len(calls))
+            assert regions["shared"] == regions["original"]
+            row["selected_per_box"] = list(map(len, regions["shared"]))
             assert torch.equal(masks["shared"], masks["original"])
             row["pixels"] = masks["shared"].numel()
             row["foreground"] = int(torch.count_nonzero(masks["shared"]))
             print("SAM_MASK", json.dumps(row), flush=True)
     finally:
+        core.sam_predict = original
         hook.remove()
 
 

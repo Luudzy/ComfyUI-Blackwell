@@ -93,3 +93,18 @@ def test_mid_call_model_change_falls_back():
     assert wrapper.predict(image, [], [], [1, 2, 3, 4], 0.9) == "original"
     assert wrapper.local.state is None
     wrapper.release_device()
+
+def test_sam_benchmark_guards():
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "benchmarks/blackwell"))
+    from paired_v2 import workflow
+    from paired_report import remove_sam, verify_sam
+    fixture_path = Path(__file__).resolve().parents[2] / "benchmarks/blackwell/v5-reference.json"
+    graph = workflow(fixture_path, "SAM1")
+    remove_sam(graph)
+    assert graph == workflow(fixture_path, "PNG1")
+    log = "Blackwell SAM encodes=1 hits=1"
+    assert verify_sam(log, {"refined": 2})["hits"] == 1
+    with pytest.raises(ValueError):
+        verify_sam(log, {"refined": 1})
+    with pytest.raises(ValueError):
+        verify_sam(log * 2, {"refined": 2})

@@ -34,6 +34,24 @@ def exclusion(ref, row):
     return None
 
 
+def verify_sam(section, eye):
+    evidence = re.findall(r"Blackwell SAM encodes=(\d+) hits=(\d+)", section)
+    count = eye["refined"]
+    if not count and eye["detector"] == "(no detections)":
+        require(evidence in ([], [("0", "0")]), "unexpected SAM results")
+        return dict(encodes=0, hits=0)
+    require(count > 0 and evidence == [("1", str(count - 1))], "missing SAM dispatch or refinement mismatch")
+    return dict(encodes=1, hits=count - 1)
+
+
+def remove_sam(graph):
+    eye = graph["44"]["inputs"]
+    require(eye["sam_model_opt"] == ["eye-sam", 0], "eye SAM connection")
+    node = graph.pop("eye-sam")
+    require(node["class_type"] == "BlackwellSamRegions" and set(node["inputs"]) == {"sam_model"}, "SAM class")
+    eye["sam_model_opt"] = node["inputs"]["sam_model"]
+
+
 def verify_kv(section):
     evidence = re.findall(r"Blackwell KV hits=(\d+) misses=(\d+) bypass=(\d+) peak_bytes=(\d+)", section)
     require(len(evidence) == 1, "missing or ambiguous KV evidence")
@@ -64,6 +82,8 @@ def load(folder, *, allow_interrupted=False):
         seed = row["seed"]
         require(row["profile"] == folder.name and row["status"] == "success" and row["warmup"] == (i == 0), "status")
         require(verify_sampling(section, graph) == [row["face"], row["eye"]], "stage evidence")
+        if folder.name == "SAM1":
+            row["sam"] = verify_sam(section, row["eye"])
         if folder.name == "KV64":
             row["kv"] = verify_kv(section)
         if folder.name == "BLEND":
@@ -111,7 +131,9 @@ def report(path, profiles):
             graph["19"]["class_type"] = "ImageUpscaleWithModel"
         if profile == "KV64":
             remove_kv(graph)
-        if profile in ("PNG1", "PNG4", "BLEND", "KV64", "TRT_PNG"):
+        if profile == "SAM1":
+            remove_sam(graph)
+        if profile in ("PNG1", "PNG4", "BLEND", "KV64", "TRT_PNG", "SAM1"):
             require(graph["40"]["inputs"].pop("format.compression_level") == 1, "PNG")
         if profile in ("HYPERSPEED", "TRT_KF", "TRT_STREAM"):
             for nid, target, threshold in (("102", "2", 0.20), ("103", "24", 0.25)):
