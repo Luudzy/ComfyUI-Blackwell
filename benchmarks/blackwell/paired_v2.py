@@ -17,6 +17,7 @@ import pynvml as nv
 from gpu_guard import Guard
 from recover_dm import check_image, require, verify_sampling
 from run_ws import run
+from sampling_v3 import DAILY, GRID, OPTIONS, REFERENCE, SAMPLERS, configure, plan
 from workflow_audit import assign_prompts, NEGATIVE
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,11 +29,6 @@ PROMPT = ("masterpiece, best quality, anime illustration, portrait of an adult w
 GUARDED = {"GUARD_K": ("2",), "GUARD_FACE": ("24",), "GUARD_EYE": ("44",), "GUARD_KF": ("2", "24")}
 PROFILES = ("BALANCED", "HYPERSPEED", "QUALITY", "PORTABLE")
 TRT = ("TRT_KF", "TRT_PNG", "TRT_STREAM")
-
-
-REFERENCE = (30, 24, 16)
-DAILY = (20, 16, 10)
-GRID = ((30, 24, 20, 18, 16, 14, 12, 10, 8), (24, 20, 16, 14, 12, 10, 8), (16, 12, 10, 8, 6))
 
 
 def workflow(source, profile, loras=None, steps=REFERENCE, sampler="euler_ancestral"):
@@ -95,7 +91,7 @@ async def monitor(device, folder, guard):
         await asyncio.sleep(1)
 
 
-async def batch(folder, profile, graph, seeds, portable, instrument=False):
+async def batch(folder, profile, graph, seeds, portable, instrument=False, compare=None):
     root = portable / "ComfyUI" if profile == "PORTABLE" else ROOT
     python = portable / "python_embeded" / "python.exe" if profile == "PORTABLE" else Path(sys.executable)
     for sub in ("user", "input", "custom_nodes", "output"):
@@ -142,12 +138,21 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False):
         else:
             raise TimeoutError(str(log))
         (folder / "system.json").write_text(json.dumps(stats))
-        for index, seed in enumerate(seeds):
+        base = graph
+        jobs = plan(seeds, compare) if compare else [(None, seed) for seed in seeds]
+        if compare:
+            (folder / "study.json").write_text(json.dumps(dict(option=compare, seeds=seeds)))
+        for index, (arm, seed) in enumerate(jobs):
+            target = folder
+            if compare:
+                graph = configure(base, compare, arm)
+                target = folder / arm
+                target.mkdir(exist_ok=True)
             for node in graph.values():
                 if "seed" in node["inputs"]:
                     node["inputs"]["seed"] = seed
             trace = {}
-            total, times = await asyncio.wait_for(run(URL, graph, seed, folder, trace), timeout=400)
+            total, times = await asyncio.wait_for(run(URL, graph, seed, target, trace), timeout=400)
             files = list((folder / "output").rglob("*.png"))
             require(len(files) == index + 1, "unexpected saved PNG count")
             saved = max(files, key=lambda f: f.stat().st_mtime_ns)
@@ -157,7 +162,7 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False):
                 (folder / "detail.json.jsonl").rename(folder / f"s{seed}_calls.jsonl")
             for key in ("2", "7", "24", "44", "19", "40"):
                 require(times.get(key, 0) > 0, f"cached or missing node {key}")
-            digest = check_image(folder / f"s{seed}_n40.png", (3328, 4864), graph)
+            digest = check_image(target / f"s{seed}_n40.png", (3328, 4864), graph)
             text = log.read_text(errors="replace")
             section = text.split("got prompt")[-1]
             require("Prompt executed in" in section, "missing completion")
@@ -166,7 +171,7 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False):
                 require(f"Blackwell RRDB tiles=6 built={int(index == 0)}" in section and "RRDB fallback" not in section,
                         "unexpected TensorRT fallback or invalidation")
             face, eye = verify_sampling(section, graph)
-            row = dict(profile=profile, seed=seed, warmup=index == 0, total=total, nodes=times,
+            row = dict(profile=profile, arm=arm, seed=seed, warmup=index == 0, total=total, nodes=times,
                        face=face, eye=eye, trace=trace, instrumented=instrument, sha256=digest, status="success")
             with (folder / "data.jsonl").open("a") as f:
                 print(json.dumps(row), file=f, flush=True)
@@ -205,7 +210,11 @@ async def run_profiles(args, guard):
                             for x in (p.info["cmdline"] or [])), f"check PID {p.pid} before GPU use")
     require(args.name and args.name not in (".", "..") and Path(args.name).name == args.name, "expected a new run name")
     steps = DAILY if args.daily else tuple(args.steps or REFERENCE)
-    v3 = (args.daily or args.steps or args.instrument or args.sampler != "euler_ancestral"
+    if args.compare:
+        require(not args.instrument and args.sampler == SAMPLERS[0] and args.profiles in (["BALANCED"], ["PNG1"]),
+                "screen one uninstrumented BALANCED or PNG1 server at a time")
+        plan(args.seeds, args.compare)
+    v3 = (args.compare or args.daily or args.steps or args.instrument or args.sampler != "euler_ancestral"
           or set(args.profiles).intersection((*TRT, "PNG1")))
     folder = RUNS / ("v3" if v3 else "v2") / args.name
     folder.mkdir(parents=True, exist_ok=False)
@@ -218,7 +227,7 @@ async def run_profiles(args, guard):
             graph = workflow(args.source, profile, args.loras, steps, args.sampler)
             (dest / "graph.json").write_text(json.dumps(graph))
             watcher = asyncio.create_task(monitor(device, dest, guard))
-            task = asyncio.create_task(batch(dest, profile, graph, args.seeds, args.portable, args.instrument))
+            task = asyncio.create_task(batch(dest, profile, graph, args.seeds, args.portable, args.instrument, args.compare))
             done, pending = await asyncio.wait((watcher, task), return_when=asyncio.FIRST_COMPLETED)
             for job in pending:
                 job.cancel()
@@ -240,6 +249,7 @@ if __name__ == "__main__":
     strategy = parser.add_mutually_exclusive_group()
     strategy.add_argument("--daily", action="store_true", help="experimental 20/16/10, separate from the 30/24/16 reference")
     strategy.add_argument("--steps", type=int, nargs=3, metavar=("K", "FACE", "EYE"))
-    parser.add_argument("--sampler", choices=("euler_ancestral", "euler", "heun", "res_multistep"), default="euler_ancestral")
+    strategy.add_argument("--compare", choices=OPTIONS, help="one counterbalanced sampling study per run")
+    parser.add_argument("--sampler", choices=SAMPLERS, default="euler_ancestral")
     parser.add_argument("--instrument", action="store_true", help="synchronized diagnostic run, excluded from speed comparisons")
     asyncio.run(main(parser.parse_args()))
