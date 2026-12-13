@@ -1,6 +1,31 @@
 # Development checkpoint
 
-Updated: 2026-12-11
+Updated 2026-12-13
+
+## Active work
+
+The engine branch is blackwell-dev. Stable main and blackwell-v0.1.2 remain at 26f92c374. The native UI lives on [experimental/native-ui-rust](https://github.com/Luudzy/ComfyUI-Blackwell/tree/experimental/native-ui-rust), separate from the backend checkout. Its status document is NATIVE-UI-STATUS.md. The original frontend remains available.
+
+[HyperSpeed V3](HYPERSPEED-V3-REPORT.md) contains the user observations, daily01, detail01, native01 and the PNG cast results. Native02 was interrupted during warmup due to GPU contention. The isolated server exited, the GPU lock was released and no completed image exists for this experiment. All measured caches are E3. Python regression suite passed 90 tests, Rust passed five plus CPU loopback probes.
+
+The next GPU task is to compare 30/24/16 and 20/16/10 using one resident BALANCED server. Check ownership, process state, disk, available RAM, temperature, GPU activity and the dedicated-memory guard first. Wait for external GPU loads to finish. No other process should be stopped. From the root use the project venv.
+
+```powershell
+$py = ".venv/Scripts/python.exe"
+$b = "benchmarks/blackwell"
+& $py "$b/handoff/owner.py" status
+& $py "$b/gpu_guard.py"
+if ($LASTEXITCODE) { throw "GPU busy" }
+& $py "$b/paired_v2.py" reference01 --profiles BALANCED --compare daily --seeds 71400 71401 71402
+if ($LASTEXITCODE) { throw "Keep the incomplete run for review" }
+$d = ".blackwell-runs/v3/reference01/BALANCED"
+& $py "$b/sampling_v3.py" $d
+& $py "$b/perceptual_gate.py" "$d/control" "$d/candidate" "s*_n40.png" "$d/perceptual.json"
+```
+
+After the visual review, test the pending TRT_STREAM hypothesis in a new directory using paired_v2.py native03 --daily --profiles TRT_STREAM HYPERSPEED --seeds 70300 70301 70302 and native_report.py .blackwell-runs/v3/native03 --trt TRT_STREAM. No GPU job has been scheduled to start in the background. The runner refuses to overwrite a directory. Inspect actual progress before starting another job.
+
+## Historical state from 2026-12-11
 
 ## State
 - Stable line: tag `blackwell-v0.1.0` "Blackwell Foundation" on `main` (upstream ComfyUI already owns tag `v0.1.0`, which cannot be reused; this deviates from the requested name).

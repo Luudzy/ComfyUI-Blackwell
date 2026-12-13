@@ -104,3 +104,7 @@ Windows RTX 5060, FP16 features, first dense residual block, two source regions.
 | 512 | 22.332 | 22.295 | 14.075 | 46.19 |
 
 The Graph reproduced both inputs exactly. On 512 the capture plus warmup cost 103.24 ms and reserved an additional 186,646,528 allocator bytes. TensorRT had maximum feature error 0.001953 and relative L2 up to 0.000631. The 512 engine required 251,660,288 context bytes. The profiler recorded 6.63 ms of eager concatenation. Builder levels and stream selection differed between tile sizes. No extrapolation to a whole workflow. [NVIDIA support matrix](https://docs.nvidia.com/deeplearning/tensorrt/10.x.x/getting-started/support-matrix.html) and [PyTorch CUDA graph constraints](https://docs.pytorch.org/docs/stable/notes/cuda.html).
+
+## 2026-12-13 · V3 superseding evidence
+
+The corrected 20/16/10 trials with one face and both eyes reached 26.073 s median in daily01 and 26.108 s in native01 using TeaCache and PNG 1. Same two seeds, reversed order. Changed iris contours keep the method at E3. The initial integrated TensorRT path failed its own stage speed test. See [V3 measurements](HYPERSPEED-V3-REPORT.md) for exact timing boundaries, raw comparisons and excluded attempts.

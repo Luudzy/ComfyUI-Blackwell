@@ -1,5 +1,11 @@
 # Overnight checkpoint
 
+## 2026-12-13
+
+Use DEVELOPMENT-CHECKPOINT.md for the active V3 instructions. All V2 and V3 on-disk results remain in place. Native02 is an incomplete warmup and cannot provide timing evidence. Do not terminate a process merely because it occupies a port. Verify its ownership and creation time.
+
+## Historical checkpoint
+
 - Updated: 2026-12-11T03:38:40.254Z
 - Branch: blackwell-real-workflow, commit 7ddecb763
 - Runtime: `.venv` torch 2.12.1+cu130, Python 3.13.12, kitchen 0.2.43 (main, untouched). `.venv-exp` torch 2.14.1, triton-windows 3.8.0.post29, sageattn3 (experiments only, git-excluded).

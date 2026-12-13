@@ -145,3 +145,7 @@ Verified the user-requested stop of pilot02 during its third submission. Portabl
 ## HyperSpeed V3 · 2026-12-13
 
 [Initial daily screen and user measurements](HYPERSPEED-V3-REPORT.md). The 20/16/10 schedule is an explicit experiment. Keep 30/24/16 as the quality reference. No stable changes. Native UI development is isolated on experimental/native-ui-rust.
+
+### Verified build checkpoint
+
+The experimental 20/16/10 pilot reached 26.073 s median for two seeds with one face and both eyes, with visible changes in the iris. Keep E3. The CPU PNG optimization passed byte comparisons and the 90-test focused suite. No ranking uses instrumented runs. The second TensorRT warmup stopped due to competing GPU activity. See DEVELOPMENT-CHECKPOINT.md for the next paired study. The [separate UI branch](https://github.com/Luudzy/ComfyUI-Blackwell/tree/experimental/native-ui-rust) has two compiled Windows programs and a tested loopback client.

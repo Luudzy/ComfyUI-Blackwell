@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased · blackwell-dev · 2026-12-13
+
+- Added explicit daily and reference sampling studies, saved-file timing, crop completion checks and synchronized stage attribution.
+- Added an isolated TensorRT RRDB probe with optional managed workspace and GPU contention detection. Experimental only.
+- Avoided the intermediate int32 tensor when converting CPU images to 8-bit PNG. Compression defaults and metadata rules are unchanged.
+- Native interface work remains on a separate experimental branch. No stable release or installer change.
+
+
 ## v0.1.0 - Blackwell Foundation
 
 Base: ComfyUI v0.48.0 (upstream commit 7569d1c57).

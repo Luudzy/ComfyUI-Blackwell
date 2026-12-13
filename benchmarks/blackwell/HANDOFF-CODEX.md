@@ -1,6 +1,27 @@
 # HANDOFF-CODEX — BLACKWELL HYPERSPEED, ROAD TO 10 SECONDS
 
-## Current V2 work — 2026-12-12
+## V3 · 2026-12-13
+
+Keep Codex ownership exclusive while the active goal continues. The separate UI checkout is experimental/native-ui-rust. Do not automatically start a second agent. The latest results are in HYPERSPEED-V3-REPORT.md. Preserve .blackwell-runs/v3/native02 as an interrupted warmup due to GPU contention.
+
+The next GPU task is to compare 30/24/16 and 20/16/10 using one resident BALANCED server. Check ownership, process state, disk, available RAM, temperature, GPU activity and the dedicated-memory guard first. Wait for external GPU loads to finish. No other process should be stopped. From the root use the project venv.
+
+```powershell
+$py = ".venv/Scripts/python.exe"
+$b = "benchmarks/blackwell"
+& $py "$b/handoff/owner.py" status
+& $py "$b/gpu_guard.py"
+if ($LASTEXITCODE) { throw "GPU busy" }
+& $py "$b/paired_v2.py" reference01 --profiles BALANCED --compare daily --seeds 71400 71401 71402
+if ($LASTEXITCODE) { throw "Keep the incomplete run for review" }
+$d = ".blackwell-runs/v3/reference01/BALANCED"
+& $py "$b/sampling_v3.py" $d
+& $py "$b/perceptual_gate.py" "$d/control" "$d/candidate" "s*_n40.png" "$d/perceptual.json"
+```
+
+After the visual review, test the pending TRT_STREAM hypothesis in a new directory using paired_v2.py native03 --daily --profiles TRT_STREAM HYPERSPEED --seeds 70300 70301 70302 and native_report.py .blackwell-runs/v3/native03 --trt TRT_STREAM. No GPU job has been scheduled to start in the background. The runner refuses to overwrite a directory. Inspect actual progress before starting another job.
+
+## Historical V2 work — 2026-12-12
 
 Codex is developing blackwell-dev. All older handoff tasks below are historical. Do not start another agent. Inspect owner.py status, active process creation times, port 8190 and gpu.lock before using the GPU. Git and the stable tag were checked. Use 26f92c374 as the v0.1.2 reference.
 

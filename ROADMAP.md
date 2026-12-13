@@ -1,5 +1,13 @@
 # Roadmap
 
+## V3 priorities · 2026-12-13
+
+1. Compare reference and daily sampling in one server, then screen individual K, Face and Eye changes. Keep detector counts, crop sizes and incomplete refinements visible.
+2. Recheck the integrated 23-block RRDB with a non-default stream and a temporary PyTorch workspace. The first integration regressed despite isolated speedups.
+3. Review iris contours, masks and visual changes on fresh seeds before considering an opt-in cache. The 10 s goal remains experimental.
+4. Continue [Native UI](https://github.com/Luudzy/ComfyUI-Blackwell/blob/experimental/native-ui-rust/NATIVE-UI-ROADMAP.md) independently. Recheck process-tree counters in comparable windows and run the V5 API graph from the Rust client.
+
+
 ## v0.2.0 - Blackwell Extreme (experimental)
 Targets are goals, not guarantees. Baseline 43.4-43.9 s on the reference Anima workflow.
 

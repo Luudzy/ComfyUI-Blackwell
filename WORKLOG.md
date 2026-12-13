@@ -50,3 +50,10 @@
 ### V3 integrated native pilot
 
 Validated 12 complete native01 rows against server logs, metadata, CRC and decode. PNG level 1 reproduced all 97,124,352 measured RGB values across the two seeds. The first integrated TRT path was slower at the upscale node. See HYPERSPEED-V3-REPORT.md. The diagnostic profiler separates nested calls and unassigned cost. Focused Python suite passed 64 tests.
+
+### V3 readiness
+
+- Isolated native02 was stopped during the first TensorRT build. No image produced. Windows dedicated memory telemetry checks before and during each paired run now reject another large process.
+- Added a counterbalanced study planner and replay analyzer. No direct reference versus daily comparison has run yet.
+- Removed CPU int32 staging in PNG 8-bit output. Encoded bytes exactly matched the previous path in four full-resolution fixtures. 90 focused Python tests passed.
+- Native UI work is isolated in its own worktree. Rust build, Clippy, five unit tests, two CPU backend round trips and three fault scenarios passed. The first resource comparison ended early. No claims of UI parity.
