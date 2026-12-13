@@ -1,5 +1,12 @@
 # Blackwell Native UI · experimental
 
+## V4 · 13 December 2026
+
+Resumed after the earlier pause. Client 6d6e94b2c, GPU integration probe e60310e84. Built both Windows releases with the compat feature. Debug and release each passed the same 17 Rust tests and the synthetic sd.cpp transport contract. Clippy passed with warnings denied. The real release client submitted two complete 20/16/10 synthetic Anima API jobs to ComfyUI on SM120. Both full PNGs matched the respective Python client files by SHA-256. See NATIVE-UI-BENCHMARKS.md for the exact scope.
+
+Next validate the real 1.61.17 frontend export and re-import, then measure Brave, WebView2 and the native window with equal preview settings. The separate sd.cpp base action is still a protocol prototype. Test it with a pinned local sd-server and a verified model set before drawing conclusions about generation. Retain the regular Run action and JavaScript fallback.
+
+
 ## Pause checkpoint · 2026-12-13 09:00 BRT
 
 The goal is paused. Resume from d699296db on experimental/native-ui-rust. The debug native and compatibility executables were built with the locked dependencies. The synchronized editor passed 17 Rust tests, Clippy, both synthetic V5 conversions and eight CPU PNG submissions. The two V5 fixtures preserved all unedited inputs with CFG 4.125 and seed 9223372036854775825. The probe checked rendered pixels and embedded workflow and prompt data. It did not execute Anima. See NATIVE-UI-BENCHMARKS.md for scope.

@@ -12,3 +12,7 @@
 | NUI-008 · Validation | Eleven Rust tests and four headless 64-job series | Same-window comparisons with Brave and WebView2, soak, assistive tech, DPI and multiple displays |
 
 The stable frontend remains available at every milestone. A smaller process footprint cannot substitute for parity.
+
+## V4 update
+
+NUI-002 and NUI-007 now include two release builds and the complete ComfyUI API fixture on the RTX 5060. NUI-004 and NUI-008 still need a real frontend round trip and window comparisons. Keep the optional sd.cpp adapter independent. First compare V5 base renders at 832 × 1216 with explicit Qwen3, VAE and LoRA manifests and matched sampler settings. Only then study allocator reuse, graphs, attention and Spectrum on the native backend. No parity claim for downstream refinements.

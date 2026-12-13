@@ -30,3 +30,14 @@ The CPU allowlist catalog confirmed AnimaBoosterLoader, AnimaTeaCache, Blackwell
 ### Step presets
 
 Partial. The inspector can update and undo the three fixed-schedule step counts as one edit on the recognized FaceDetailer chain. It declines duplicate detectors, linked steps and unknown widget layouts. Alternate detector filenames, bypasses, random-seed widgets or custom stage logic need the original frontend.
+
+## V4 evidence
+
+| Capability | State | Boundary |
+|---|---|---|
+| Anima through ComfyUI | Implemented for the tested fixture | Two Rust release submissions. Same graph and final PNG SHA-256 as the Python client for 70300 and 70301. |
+| Native base generation | Partial | sd.cpp loopback contract only. Native runtime, SM120 build, real V5 and LoRA interactions pending. |
+| Full 64-bit seeds | Partial across engines | ComfyUI retains u64. The sd.cpp adapter refuses values above i64::MAX. |
+| Custom detailers and upscale | Compatible via ComfyUI | Executed through the original backend. Outside sd.cpp base-image scope. |
+| JavaScript extensions | Compatible via original frontend fallback | No native privileges added. Per-extension UI parity and real frontend round trip remain unverified. |
+| Window overhead | Pending | Run matched Brave, WebView2 and wgpu trials before ranking clients. |
