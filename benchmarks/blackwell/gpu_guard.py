@@ -2,6 +2,7 @@
 import ctypes as c
 import os
 import re
+import time
 from ctypes import wintypes as w
 
 import psutil
@@ -27,11 +28,24 @@ def external_usage(entries, owned):
     return {pid: value >> 20 for pid, value in usage.items() if value >= EXTERNAL_MIB << 20}
 
 
+def desktop_overlay(pid, mib, initial):
+    if initial is None or not 0 < mib <= min(initial + 64, 1280):
+        return False
+    try:
+        process = psutil.Process(pid)
+        path = os.path.join(os.environ["ProgramFiles"], "NVIDIA Corporation", "NVIDIA App", "CEF", "NVIDIA Overlay.exe")
+        return (os.path.normcase(process.exe()) == os.path.normcase(path)
+                and process.create_time() == float(os.environ["BLACKWELL_OVERLAY_START"]))
+    except (psutil.Error, KeyError, ValueError):
+        return False
+
+
 class Guard:
     def __init__(self):
         self.query = w.HANDLE()
         self.counter = w.HANDLE()
         self.me = psutil.Process()
+        self.desktop = {}
         if os.name != "nt":
             return
         self.pdh = c.WinDLL("pdh.dll")
@@ -65,10 +79,32 @@ class Guard:
                 raise RuntimeError(f"GPU memory query failed {rc & 0xffffffff:#x}")
         raise RuntimeError("GPU process list is changing too quickly")
 
+    def measure_desktop(self):
+        """Opt in only after checking the installed Overlay signature in the launcher."""
+        if "BLACKWELL_OVERLAY_START" not in os.environ:
+            return
+        import pynvml as nv
+        nv.nvmlInit()
+        try:
+            gpu = nv.nvmlDeviceGetHandleByIndex(0)
+            samples = []
+            for _ in range(6):
+                if nv.nvmlDeviceGetUtilizationRates(gpu).gpu > 8 or nv.nvmlDeviceGetMemoryInfo(gpu).used > 1536 << 20:
+                    raise RuntimeError("GPU not idle before sampling")
+                samples.append(external_usage(self.read(), set()))
+                time.sleep(0.5)
+            for pid, mib in samples[0].items():
+                if desktop_overlay(pid, mib, mib) and all(abs(s.get(pid, 0) - mib) < 32 for s in samples):
+                    self.desktop[pid] = mib
+                    print(f"Idle NVIDIA Overlay pid={pid} baseline={mib} MiB", flush=True)
+        finally:
+            nv.nvmlShutdown()
+
     def check(self):
         owned = {self.me.pid}
         owned.update(p.pid for p in self.me.children(recursive=True))
         other = external_usage(self.read(), owned)
+        other = {pid: mib for pid, mib in other.items() if not desktop_overlay(pid, mib, self.desktop.get(pid))}
         if other:
             raise RuntimeError(f"External GPU memory in use (PID: MiB) {other}. No other process will be stopped.")
 

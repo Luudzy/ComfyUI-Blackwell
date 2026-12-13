@@ -21,3 +21,22 @@ def test_new_gpu_load_after_startup(monkeypatch):
         monkeypatch.setattr(g, "read", lambda: [("pid_4294967294_gpu", 2 << 30)])
         with pytest.raises(RuntimeError, match="External GPU memory"):
             g.check()
+
+def test_only_stable_overlay_same_instance(monkeypatch):
+    from types import SimpleNamespace
+    import gpu_guard
+
+    monkeypatch.setenv("ProgramFiles", "C:/Apps")
+    monkeypatch.setenv("BLACKWELL_OVERLAY_START", "10.5")
+    overlay = SimpleNamespace(exe=lambda: gpu_guard.os.path.join("C:/Apps", "NVIDIA Corporation", "NVIDIA App",
+                                                                 "CEF", "NVIDIA Overlay.exe"), create_time=lambda: 10.5)
+    monkeypatch.setattr(gpu_guard.psutil, "Process", lambda pid: overlay)
+    assert gpu_guard.desktop_overlay(11, 1116, 1116)
+    assert not gpu_guard.desktop_overlay(11, 1116, None)
+    assert not gpu_guard.desktop_overlay(11, 1181, 1116)
+    assert not gpu_guard.desktop_overlay(11, 2048, 2048)
+    overlay.create_time = lambda: 11
+    assert not gpu_guard.desktop_overlay(11, 1116, 1116)
+    overlay.create_time = lambda: 10.5
+    overlay.exe = lambda: "game.exe"
+    assert not gpu_guard.desktop_overlay(11, 1116, 1116)
