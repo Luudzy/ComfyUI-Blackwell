@@ -67,3 +67,49 @@ def test_explicit_daily_keeps_reference_and_cache_scope():
     assert workflow(template, "BALANCED") == base
     with pytest.raises(ValueError):
         workflow(template, "BALANCED", steps=(20, 16, 0))
+
+
+def test_nested_diagnostic_does_not_double_count():
+    from stage_report import summarize
+    events = [dict(op=op, parent=parent, seconds=duration, exclusive=exclusive, gc_total=0.1)
+              for op, parent, duration, exclusive in [
+                  ("KSAMPLER.sample", "CFGGuider.sample", 4, 4),
+                  ("CFGGuider.sample", None, 5, 1),
+                  ("tiled_scale", None, 1, 1),
+                  ("_encode_image", None, 2, 2)]]
+    result = summarize(events, 10)
+    assert result["unassigned_s"] == 2
+    assert result["other_than_sampling_s"] == 6
+    with pytest.raises(ValueError):
+        summarize(events[1:], 10)
+
+
+def test_streaming_full_png_deltas(tmp_path):
+    from native_report import deltas
+    from PIL import Image
+    from PIL.PngImagePlugin import PngInfo
+    a, b = tmp_path / "a.png", tmp_path / "b.png"
+    pixels = Image.new("RGB", (17, 129))
+    meta = PngInfo()
+    meta.add_text("prompt", "retained")
+    pixels.save(a, pnginfo=meta)
+    pixels.save(b, pnginfo=meta, compress_level=1)
+    assert deltas(a, b)["changed_channels"] == 0
+    pixels.putpixel((16, 128), (0, 1, 2))
+    pixels.save(b, pnginfo=meta)
+    result = deltas(a, b)
+    assert result["changed_channels"] == 2 and result["over_one"] == 1
+    pixels.save(b)
+    with pytest.raises(ValueError):
+        deltas(a, b)
+
+
+def test_trt_preserves_sampling_and_switches_only_upscale():
+    from paired_v2 import workflow, DAILY
+    template = Path(__file__).resolve().parents[2] / "benchmarks/blackwell/v5-reference.json"
+    baseline = workflow(template, "HYPERSPEED", steps=DAILY)
+    for profile in ("TRT_KF", "TRT_STREAM"):
+        graph = workflow(template, profile, steps=DAILY)
+        assert graph["19"]["class_type"] == "BlackwellTrtUpscale"
+        graph["19"]["class_type"] = "ImageUpscaleWithModel"
+        assert baseline == graph

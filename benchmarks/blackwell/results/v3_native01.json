@@ -1,0 +1,938 @@
+{
+  "build": {
+    "version": "10.16.1.11",
+    "key": "a2d008a3c94f72a478e2e5e9b4882f22fe7c37cd5897464e7ca3e2d5c48bb8b5",
+    "build_s": 102.30327620000025,
+    "load_s": 1.966545600000245,
+    "engine_bytes": 80590236,
+    "context_bytes": 352321536,
+    "layers": 646,
+    "builder_level": 2
+  },
+  "rrdb": {
+    "70302": {
+      "max_abs": 2,
+      "mae": 0.014589173269336201,
+      "changed_channels": 708481,
+      "over_one": 1,
+      "channels": 48562176,
+      "bytes": [
+        14173704,
+        14173254
+      ],
+      "delta_s": {
+        "19": 1.3812598999993497,
+        "40": 0.018130999998902553
+      },
+      "total_delta_s": -0.18413329999930284
+    },
+    "70301": {
+      "max_abs": 1,
+      "mae": 0.015090077512177379,
+      "changed_channels": 732807,
+      "over_one": 0,
+      "channels": 48562176,
+      "bytes": [
+        14761202,
+        14760622
+      ],
+      "delta_s": {
+        "19": 1.2525079999995796,
+        "40": -0.2359214999996766
+      },
+      "total_delta_s": -0.6800626999993256
+    }
+  },
+  "profiles": {
+    "BALANCED": {
+      "telemetry": {
+        "comfyui_version": "0.48.0",
+        "pytorch_version": "2.12.1+cu130",
+        "max_temp_c": 67,
+        "min_free_ram_mib": 11003,
+        "peak_vram_mib": 7480,
+        "min_free_disk_mib": 44640,
+        "max_monitor_gap_s": 3.001
+      },
+      "groups": {
+        "faces=1,eyes=2": {
+          "seeds": [
+            70302,
+            70301
+          ],
+          "client": {
+            "n": 2,
+            "median_s": 35.9599,
+            "iqr_s": 0.6454
+          },
+          "paired_difference_vs_balanced": {
+            "n": 2,
+            "median_s": 0.0,
+            "iqr_s": 0.0
+          },
+          "stage_s": {
+            "sampler": 12.7115,
+            "decode": 0.3396,
+            "face": 11.4622,
+            "eye": 5.1305,
+            "upscale": 3.2741,
+            "save": 3.0338
+          }
+        }
+      },
+      "rows": [
+        {
+          "profile": "BALANCED",
+          "seed": 70300,
+          "warmup": true,
+          "total": 41.762153800000306,
+          "nodes": {
+            "10": 0.22660220000034315,
+            "26": 0.5627448999985063,
+            "45": 0.040077499999824795,
+            "50": 0.6075746000005893,
+            "49": 0.055721799999446375,
+            "55": 0.050286400000914,
+            "22": 0.03638490000048478,
+            "3": 1.6362537999993947,
+            "5": 0.1582990000006248,
+            "51": 0.09743819999857806,
+            "25": 0.061051800001223455,
+            "53": 0.0004148999996687053,
+            "2": 13.392855800000689,
+            "7": 1.0234375999989425,
+            "24": 12.862054200000784,
+            "44": 4.931856299999708,
+            "19": 3.003779000000577,
+            "40": 3.0059144999995624
+          },
+          "face": {
+            "detector": "1 face",
+            "refined": 1,
+            "crops": [
+              [
+                832,
+                1216
+              ]
+            ]
+          },
+          "eye": {
+            "detector": "2 eyes",
+            "refined": 2,
+            "crops": [
+              [
+                512,
+                216
+              ],
+              [
+                512,
+                248
+              ]
+            ]
+          },
+          "trace": {
+            "start_unix_s": 1797134194.2791069,
+            "accepted_s": 0.003566800000044168,
+            "execution_start_s": 0.004708500000560889,
+            "execution_start_server_ms": 1797134194282,
+            "execution_success_s": 41.76209159999962,
+            "execution_success_server_ms": 1797134235828,
+            "finished_s": 41.762153800000306,
+            "history_s": 41.76360249999925,
+            "copy_s": 41.80141159999948,
+            "output_mtime_s": 41.54720091819763
+          },
+          "instrumented": false,
+          "sha256": "a8fcc0b5c7dfc2ef9a314eb3af9a9ee8fe63297120072fa24d94a032f67a1f79",
+          "status": "success",
+          "server_s": 41.55
+        },
+        {
+          "profile": "BALANCED",
+          "seed": 70302,
+          "warmup": false,
+          "total": 35.314567700001135,
+          "nodes": {
+            "2": 12.306310300000405,
+            "7": 0.32490669999970123,
+            "24": 11.048548599999776,
+            "44": 5.344901799999207,
+            "19": 3.314293600000383,
+            "40": 2.9673774000002595
+          },
+          "face": {
+            "detector": "1 face",
+            "refined": 1,
+            "crops": [
+              [
+                832,
+                1216
+              ]
+            ]
+          },
+          "eye": {
+            "detector": "2 eyes",
+            "refined": 2,
+            "crops": [
+              [
+                512,
+                232
+              ],
+              [
+                512,
+                168
+              ]
+            ]
+          },
+          "trace": {
+            "start_unix_s": 1797134236.364054,
+            "accepted_s": 0.003826100000878796,
+            "execution_start_s": 0.008090200000879122,
+            "execution_start_server_ms": 1797134236368,
+            "execution_success_s": 35.0404778000011,
+            "execution_success_server_ms": 1797134271403,
+            "finished_s": 35.314567700001135,
+            "history_s": 35.31620370000019,
+            "copy_s": 35.34578110000075,
+            "output_mtime_s": 35.038097620010376
+          },
+          "instrumented": false,
+          "sha256": "2eecce6f5e8f17938e343432610b9d546ebafb1dc34aa3ce5fb01b4bf1f08cc7",
+          "status": "success",
+          "server_s": 35.04
+        },
+        {
+          "profile": "BALANCED",
+          "seed": 70301,
+          "warmup": false,
+          "total": 36.60533149999901,
+          "nodes": {
+            "2": 13.116591099998914,
+            "7": 0.35433240000020305,
+            "24": 11.875798400000349,
+            "44": 4.9160883000004105,
+            "19": 3.233880300000237,
+            "40": 3.1001318999988143
+          },
+          "face": {
+            "detector": "1 face",
+            "refined": 1,
+            "crops": [
+              [
+                832,
+                1216
+              ]
+            ]
+          },
+          "eye": {
+            "detector": "2 eyes",
+            "refined": 2,
+            "crops": [
+              [
+                512,
+                256
+              ],
+              [
+                512,
+                288
+              ]
+            ]
+          },
+          "trace": {
+            "start_unix_s": 1797134271.96769,
+            "accepted_s": 0.0031899000005068956,
+            "execution_start_s": 0.00842960000045423,
+            "execution_start_server_ms": 1797134271971,
+            "execution_success_s": 36.36313510000036,
+            "execution_success_server_ms": 1797134308330,
+            "finished_s": 36.60533149999901,
+            "history_s": 36.61820099999932,
+            "copy_s": 36.63636430000042,
+            "output_mtime_s": 36.360353231430054
+          },
+          "instrumented": false,
+          "sha256": "bd1d2ca53e205a8c89296bb748608c56f85f6eb5673daf1edbb3b10d7d2658ef",
+          "status": "success",
+          "server_s": 36.36
+        }
+      ]
+    },
+    "PNG1": {
+      "telemetry": {
+        "comfyui_version": "0.48.0",
+        "pytorch_version": "2.12.1+cu130",
+        "max_temp_c": 67,
+        "min_free_ram_mib": 10995,
+        "peak_vram_mib": 7629,
+        "min_free_disk_mib": 44727,
+        "max_monitor_gap_s": 3.002
+      },
+      "groups": {
+        "faces=1,eyes=2": {
+          "seeds": [
+            70302,
+            70301
+          ],
+          "client": {
+            "n": 2,
+            "median_s": 31.8606,
+            "iqr_s": 0.0635
+          },
+          "paired_difference_vs_balanced": {
+            "n": 2,
+            "median_s": -4.0993,
+            "iqr_s": 0.5819
+          },
+          "stage_s": {
+            "sampler": 12.0364,
+            "decode": 0.3285,
+            "face": 11.0171,
+            "eye": 4.7207,
+            "upscale": 2.9016,
+            "save": 0.8491
+          }
+        }
+      },
+      "rows": [
+        {
+          "profile": "PNG1",
+          "seed": 70300,
+          "warmup": true,
+          "total": 37.81233669999892,
+          "nodes": {
+            "10": 0.3116989000009198,
+            "26": 0.7448781000002782,
+            "45": 0.04036489999998594,
+            "50": 0.5856143999990309,
+            "49": 0.043965200000457116,
+            "55": 0.04445289999966917,
+            "22": 0.037254299999403884,
+            "3": 1.6906929000015225,
+            "5": 0.14984279999953287,
+            "51": 0.1024993999999424,
+            "25": 0.0653559000002133,
+            "53": 0.0007102999989001546,
+            "2": 12.925893700001325,
+            "7": 0.9118514999991021,
+            "24": 11.625477600000522,
+            "44": 4.754675599999246,
+            "19": 2.9715605000001233,
+            "40": 0.7927567000006093
+          },
+          "face": {
+            "detector": "1 face",
+            "refined": 1,
+            "crops": [
+              [
+                832,
+                1216
+              ]
+            ]
+          },
+          "eye": {
+            "detector": "2 eyes",
+            "refined": 2,
+            "crops": [
+              [
+                512,
+                216
+              ],
+              [
+                512,
+                248
+              ]
+            ]
+          },
+          "trace": {
+            "start_unix_s": 1797134084.7751188,
+            "accepted_s": 0.003888899998855777,
+            "execution_start_s": 0.004665899999963585,
+            "execution_start_server_ms": 1797134084779,
+            "execution_success_s": 37.592559199998504,
+            "execution_success_server_ms": 1797134122367,
+            "finished_s": 37.81233669999892,
+            "history_s": 37.81626209999922,
+            "copy_s": 37.83851109999887,
+            "output_mtime_s": 37.589091539382935
+          },
+          "instrumented": false,
+          "sha256": "6b4bb65544d77f49c4b03d9f8befe375bae60e6902d29a2cebc511e8a501ae34",
+          "status": "success",
+          "server_s": 37.59
+        },
+        {
+          "profile": "PNG1",
+          "seed": 70302,
+          "warmup": false,
+          "total": 31.79711859999952,
+          "nodes": {
+            "2": 11.992462799998975,
+            "7": 0.32860900000014226,
+            "24": 11.008098899999823,
+            "44": 4.756992200000241,
+            "19": 2.859082099999796,
+            "40": 0.8446717000006174
+          },
+          "face": {
+            "detector": "1 face",
+            "refined": 1,
+            "crops": [
+              [
+                832,
+                1216
+              ]
+            ]
+          },
+          "eye": {
+            "detector": "2 eyes",
+            "refined": 2,
+            "crops": [
+              [
+                512,
+                232
+              ],
+              [
+                512,
+                168
+              ]
+            ]
+          },
+          "trace": {
+            "start_unix_s": 1797134122.8779218,
+            "accepted_s": 0.0026609999986249022,
+            "execution_start_s": 0.006792799998947885,
+            "execution_start_server_ms": 1797134122880,
+            "execution_success_s": 31.57287969999925,
+            "execution_success_server_ms": 1797134154450,
+            "finished_s": 31.79711859999952,
+            "history_s": 31.798347699999795,
+            "copy_s": 31.818570999999793,
+            "output_mtime_s": 31.569960117340088
+          },
+          "instrumented": false,
+          "sha256": "d33d9d19b0c357f247dac13e52f0aa8ae6ee3a74dce1a4ee94bbda00ad4fab21",
+          "status": "success",
+          "server_s": 31.57
+        },
+        {
+          "profile": "PNG1",
+          "seed": 70301,
+          "warmup": false,
+          "total": 31.924090700000306,
+          "nodes": {
+            "2": 12.08042899999964,
+            "7": 0.32829210000090825,
+            "24": 11.02604749999955,
+            "44": 4.684316999999282,
+            "19": 2.9440574000000197,
+            "40": 0.8535027000016271
+          },
+          "face": {
+            "detector": "1 face",
+            "refined": 1,
+            "crops": [
+              [
+                832,
+                1216
+              ]
+            ]
+          },
+          "eye": {
+            "detector": "2 eyes",
+            "refined": 2,
+            "crops": [
+              [
+                512,
+                256
+              ],
+              [
+                512,
+                288
+              ]
+            ]
+          },
+          "trace": {
+            "start_unix_s": 1797134154.9591053,
+            "accepted_s": 0.003210999999282649,
+            "execution_start_s": 0.006976599999688915,
+            "execution_start_server_ms": 1797134154962,
+            "execution_success_s": 31.915554400000474,
+            "execution_success_server_ms": 1797134186643,
+            "finished_s": 31.924090700000306,
+            "history_s": 31.925253400000656,
+            "copy_s": 31.948818500000925,
+            "output_mtime_s": 31.68161702156067
+          },
+          "instrumented": false,
+          "sha256": "c1e4bad2d6bf2303196382d5db82c1966124efcc09b3fa8808ca2af63d5063b4",
+          "status": "success",
+          "server_s": 31.68
+        }
+      ]
+    },
+    "HYPERSPEED": {
+      "telemetry": {
+        "comfyui_version": "0.48.0",
+        "pytorch_version": "2.12.1+cu130",
+        "max_temp_c": 65,
+        "min_free_ram_mib": 7062,
+        "peak_vram_mib": 7612,
+        "min_free_disk_mib": 44810,
+        "max_monitor_gap_s": 3.001
+      },
+      "groups": {
+        "faces=1,eyes=2": {
+          "seeds": [
+            70302,
+            70301
+          ],
+          "client": {
+            "n": 2,
+            "median_s": 26.1081,
+            "iqr_s": 0.1186
+          },
+          "paired_difference_vs_balanced": {
+            "n": 2,
+            "median_s": -9.8519,
+            "iqr_s": 0.764
+          },
+          "stage_s": {
+            "sampler": 11.9946,
+            "decode": 0.3231,
+            "face": 4.6845,
+            "eye": 5.3559,
+            "upscale": 2.8961,
+            "save": 0.8455
+          }
+        }
+      },
+      "rows": [
+        {
+          "profile": "HYPERSPEED",
+          "seed": 70300,
+          "warmup": true,
+          "total": 47.697040499999275,
+          "nodes": {
+            "10": 0.3294363000004523,
+            "26": 0.8338774999992893,
+            "45": 0.044446800000514486,
+            "50": 0.5472669999999198,
+            "49": 0.048521799999434734,
+            "55": 0.04301040000063949,
+            "22": 0.03484519999983604,
+            "3": 1.6465226000000257,
+            "5": 0.157757799999672,
+            "51": 0.09925210000074003,
+            "25": 0.0607676999989053,
+            "103": 0.0005811999999423278,
+            "53": 0.0007230000010167714,
+            "102": 0.0006350999992719153,
+            "2": 12.808642600000894,
+            "7": 1.1066938999993,
+            "24": 17.339412499999526,
+            "44": 7.900908800000252,
+            "19": 3.689791000000696,
+            "40": 0.9900813000003836
+          },
+          "face": {
+            "detector": "1 face",
+            "refined": 1,
+            "crops": [
+              [
+                832,
+                1216
+              ]
+            ]
+          },
+          "eye": {
+            "detector": "2 eyes",
+            "refined": 2,
+            "crops": [
+              [
+                512,
+                216
+              ],
+              [
+                512,
+                248
+              ]
+            ]
+          },
+          "trace": {
+            "start_unix_s": 1797133973.8347158,
+            "accepted_s": 0.005856399999174755,
+            "execution_start_s": 0.00638009999966016,
+            "execution_start_server_ms": 1797133973840,
+            "execution_success_s": 47.697019100000034,
+            "execution_success_server_ms": 1797134021265,
+            "finished_s": 47.697040499999275,
+            "history_s": 47.704893499998434,
+            "copy_s": 47.730113899999196,
+            "output_mtime_s": 47.426756381988525
+          },
+          "instrumented": false,
+          "sha256": "a89572e4fd9a1b7dfd5b866ab19139f70715d730cc97cb44ebe25565a5fdfb1c",
+          "status": "success",
+          "server_s": 47.42
+        },
+        {
+          "profile": "HYPERSPEED",
+          "seed": 70302,
+          "warmup": false,
+          "total": 26.226672900000267,
+          "nodes": {
+            "2": 11.709210199998779,
+            "7": 0.32032950000029814,
+            "24": 4.785346200000276,
+            "44": 5.621250500000315,
+            "19": 2.9314266000001226,
+            "40": 0.8519252000005508
+          },
+          "face": {
+            "detector": "1 face",
+            "refined": 1,
+            "crops": [
+              [
+                832,
+                1216
+              ]
+            ]
+          },
+          "eye": {
+            "detector": "2 eyes",
+            "refined": 2,
+            "crops": [
+              [
+                512,
+                240
+              ],
+              [
+                512,
+                168
+              ]
+            ]
+          },
+          "trace": {
+            "start_unix_s": 1797134021.8859046,
+            "accepted_s": 0.0028400999999576015,
+            "execution_start_s": 0.007079900000462658,
+            "execution_start_server_ms": 1797134021888,
+            "execution_success_s": 26.219101099999534,
+            "execution_success_server_ms": 1797134047868,
+            "finished_s": 26.226672900000267,
+            "history_s": 26.227903400000287,
+            "copy_s": 26.248260300000766,
+            "output_mtime_s": 25.979525089263916
+          },
+          "instrumented": false,
+          "sha256": "76e940d41209e7f87b52a86c5375ef09341be2d3f453496ea4261332ed2623f6",
+          "status": "success",
+          "server_s": 25.98
+        },
+        {
+          "profile": "HYPERSPEED",
+          "seed": 70301,
+          "warmup": false,
+          "total": 25.98944180000035,
+          "nodes": {
+            "2": 12.28008360000058,
+            "7": 0.3259444999985135,
+            "24": 4.5836455000007845,
+            "44": 5.09053270000004,
+            "19": 2.8607458000005863,
+            "40": 0.838978899999347
+          },
+          "face": {
+            "detector": "1 face",
+            "refined": 1,
+            "crops": [
+              [
+                832,
+                1216
+              ]
+            ]
+          },
+          "eye": {
+            "detector": "2 eyes",
+            "refined": 2,
+            "crops": [
+              [
+                512,
+                256
+              ],
+              [
+                512,
+                288
+              ]
+            ]
+          },
+          "trace": {
+            "start_unix_s": 1797134048.3992782,
+            "accepted_s": 0.0038413999991462333,
+            "execution_start_s": 0.009486200000537792,
+            "execution_start_server_ms": 1797134048403,
+            "execution_success_s": 25.773585799999637,
+            "execution_success_server_ms": 1797134074172,
+            "finished_s": 25.98944180000035,
+            "history_s": 25.99949319999905,
+            "copy_s": 26.0191563999997,
+            "output_mtime_s": 25.770036697387695
+          },
+          "instrumented": false,
+          "sha256": "3d293a48a137ef50193744251f05633451c60fd3eaa741caa8e19353bab9f58b",
+          "status": "success",
+          "server_s": 25.77
+        }
+      ]
+    },
+    "TRT_KF": {
+      "telemetry": {
+        "comfyui_version": "0.48.0",
+        "pytorch_version": "2.12.1+cu130",
+        "max_temp_c": 64,
+        "min_free_ram_mib": 7361,
+        "peak_vram_mib": 7831,
+        "min_free_disk_mib": 44894,
+        "max_monitor_gap_s": 3.002
+      },
+      "groups": {
+        "faces=1,eyes=2": {
+          "seeds": [
+            70302,
+            70301
+          ],
+          "client": {
+            "n": 2,
+            "median_s": 25.676,
+            "iqr_s": 0.3666
+          },
+          "paired_difference_vs_balanced": {
+            "n": 2,
+            "median_s": -10.284,
+            "iqr_s": 1.012
+          },
+          "stage_s": {
+            "sampler": 11.2383,
+            "decode": 0.3279,
+            "face": 4.6041,
+            "eye": 4.5489,
+            "upscale": 4.213,
+            "save": 0.7366
+          }
+        }
+      },
+      "rows": [
+        {
+          "profile": "TRT_KF",
+          "seed": 70300,
+          "warmup": true,
+          "total": 154.84114890000092,
+          "nodes": {
+            "10": 0.2958433000003424,
+            "26": 0.6170536000008724,
+            "45": 0.0403835999986768,
+            "50": 0.6928662999998778,
+            "49": 0.048983800001224154,
+            "55": 0.04783879999922647,
+            "22": 0.039341900001090835,
+            "3": 1.7647457999992184,
+            "5": 0.1779528000006394,
+            "51": 0.11264750000009371,
+            "25": 0.06656179999845335,
+            "103": 0.0004566000006889226,
+            "53": 0.0010903000002144836,
+            "102": 0.0007284999992407393,
+            "2": 12.911325300001408,
+            "7": 5.563258499998483,
+            "24": 15.67730230000052,
+            "44": 4.738357300000644,
+            "19": 111.36383930000011,
+            "40": 0.667846999998801
+          },
+          "face": {
+            "detector": "1 face",
+            "refined": 1,
+            "crops": [
+              [
+                832,
+                1216
+              ]
+            ]
+          },
+          "eye": {
+            "detector": "2 eyes",
+            "refined": 2,
+            "crops": [
+              [
+                512,
+                216
+              ],
+              [
+                512,
+                248
+              ]
+            ]
+          },
+          "trace": {
+            "start_unix_s": 1797133755.9985754,
+            "accepted_s": 0.00528669999948761,
+            "execution_start_s": 0.005839999999807333,
+            "execution_start_server_ms": 1797133756003,
+            "execution_success_s": 154.84101910000027,
+            "execution_success_server_ms": 1797133910838,
+            "finished_s": 154.84114890000092,
+            "history_s": 155.09987510000065,
+            "copy_s": 155.126395700001,
+            "output_mtime_s": 154.83725452423096
+          },
+          "instrumented": false,
+          "sha256": "7582fca09e2cc6cb9b957bd92f014fdbe5ee137cb962de2fec56dc94a7387679",
+          "status": "success",
+          "server_s": 154.84
+        },
+        {
+          "profile": "TRT_KF",
+          "seed": 70302,
+          "warmup": false,
+          "total": 26.042539600000964,
+          "nodes": {
+            "2": 11.210982700000386,
+            "7": 0.3317805999995471,
+            "24": 4.621860900000684,
+            "44": 4.687572700000601,
+            "19": 4.312686499999472,
+            "40": 0.8700561999994534
+          },
+          "face": {
+            "detector": "1 face",
+            "refined": 1,
+            "crops": [
+              [
+                832,
+                1216
+              ]
+            ]
+          },
+          "eye": {
+            "detector": "2 eyes",
+            "refined": 2,
+            "crops": [
+              [
+                512,
+                240
+              ],
+              [
+                512,
+                168
+              ]
+            ]
+          },
+          "trace": {
+            "start_unix_s": 1797133911.4196355,
+            "accepted_s": 0.003016300001036143,
+            "execution_start_s": 0.007530900000347174,
+            "execution_start_server_ms": 1797133911422,
+            "execution_success_s": 25.790643000000273,
+            "execution_success_server_ms": 1797133937209,
+            "finished_s": 26.042539600000964,
+            "history_s": 26.04396590000033,
+            "copy_s": 26.066700700001093,
+            "output_mtime_s": 25.786595821380615
+          },
+          "instrumented": false,
+          "sha256": "87b65ff0d6d709e2fe4090bf956c6d3b1756ea9c35d988b1a760adcb2609b1ea",
+          "status": "success",
+          "server_s": 25.79
+        },
+        {
+          "profile": "TRT_KF",
+          "seed": 70301,
+          "warmup": false,
+          "total": 25.309379100001024,
+          "nodes": {
+            "2": 11.265581300000122,
+            "7": 0.3240003999999317,
+            "24": 4.586252099999911,
+            "44": 4.410211299998991,
+            "19": 4.113253800000166,
+            "40": 0.6030573999996705
+          },
+          "face": {
+            "detector": "1 face",
+            "refined": 1,
+            "crops": [
+              [
+                832,
+                1216
+              ]
+            ]
+          },
+          "eye": {
+            "detector": "2 eyes",
+            "refined": 2,
+            "crops": [
+              [
+                512,
+                256
+              ],
+              [
+                512,
+                288
+              ]
+            ]
+          },
+          "trace": {
+            "start_unix_s": 1797133937.7498348,
+            "accepted_s": 0.0026479999996809056,
+            "execution_start_s": 0.0067710000002989545,
+            "execution_start_server_ms": 1797133937752,
+            "execution_success_s": 25.308710400000564,
+            "execution_success_server_ms": 1797133963058,
+            "finished_s": 25.309379100001024,
+            "history_s": 25.572238000000652,
+            "copy_s": 25.599172800000815,
+            "output_mtime_s": 25.30538320541382
+          },
+          "instrumented": false,
+          "sha256": "4964086901e1e11ecd49a31940426aa1e4f44ca5587fdbcf1aeeaa8912c6419b",
+          "status": "success",
+          "server_s": 25.31
+        }
+      ]
+    }
+  },
+  "png": {
+    "70302": {
+      "max_abs": 0,
+      "mae": 0.0,
+      "changed_channels": 0,
+      "over_one": 0,
+      "channels": 48562176,
+      "bytes": [
+        11803371,
+        14139327
+      ],
+      "delta_s": {
+        "19": -0.45521150000058697,
+        "40": -2.122705699999642
+      },
+      "total_delta_s": -3.5174491000016133
+    },
+    "70301": {
+      "max_abs": 0,
+      "mae": 0.0,
+      "changed_channels": 0,
+      "over_one": 0,
+      "channels": 48562176,
+      "bytes": [
+        12337802,
+        14669092
+      ],
+      "delta_s": {
+        "19": -0.2898229000002175,
+        "40": -2.2466291999971872
+      },
+      "total_delta_s": -4.6812407999987045
+    }
+  }
+}

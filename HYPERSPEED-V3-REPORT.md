@@ -35,3 +35,44 @@ Run paired_v2.py daily01 --daily --profiles BALANCED GUARD_KF HYPERSPEED --seeds
 Seconds from POST to terminal execution event, after full PNG save. Client verification and download recorded separately. Stages are WebSocket intervals, with nested sampling inside each Detailer. One face and **two eyes** for every row. Temperature reached 65 °C. Maximum observed device use 7579 MiB. No timing exclusion by the 1 s client/server gate. An instrumented run is tracked separately.
 
 Guard telemetry showed 20 full K evaluations with 14 refusals, and 10 full plus 6 reused Face evaluations for both seeds and warmup. No Eye cache. The TeaCache path also changes compression so the difference cannot be assigned entirely to caching. Visual review at native scale found green eyes in all columns. Guard changed highlight shapes. TeaCache changed the ink contour inside the iris on 70302 and highlights on both seeds. On 70301 its regional eye SSIM fell as low as 0.641 despite 0.984 at quarter scale. No prompt, style, hand or diversity approval from two samples. Compare against 30/24/16 separately.
+
+## Diagnostic 01 · synchronized execution
+
+Run paired_v2.py detail01 --daily --instrument --profiles BALANCED --seeds 70300 70301 70302. Aggregate with stage_report.py .blackwell-runs/v3/detail01/BALANCED. [Exclusive timers](benchmarks/blackwell/results/v3_detail01.json) subtract nested children. The following totals cover one face and two eyes. Synchronizations perturb timing. Exclude these runs from throughput rankings.
+
+| Seconds | 70301 | 70302 |
+|---|---:|---:|
+| Four inner sampler calls | 25.583 | 25.105 |
+| Total outside those calls | 9.577 | 9.652 |
+| Image encoding | 2.758 | 2.797 |
+| Tiled upscale | 2.753 | 2.861 |
+| Four VAE decodes and three encodes | 1.230 | 1.197 |
+| SAM including prediction and mask combine | 1.197 | 1.185 |
+| Two bounding box inferences | 0.050 | 0.052 |
+| CFG and wrapper overhead | 0.602 | 0.600 |
+| Resize and remaining enhance_detail | 0.281 | 0.211 |
+| Unassigned | 0.704 | 0.748 |
+
+Garbage collection overlapped these calls by at least 31 and 26 ms in the observed interval. Do not add it again. The first VAE decode during warmup took 15.42 s, then 0.31 s on 70301. Warm prompts reused text conditioning. No separate attribution yet for individual transfers, compositor, file writes, preview, WebSocket or executor. The user's 9.33 s remains a separate estimate.
+
+## Model and runtime boundaries
+
+The [official Anima card](https://huggingface.co/circlestone-labs/Anima) describes distilled Turbo at CFG 1 with 8–12 steps. The local One obsession V5 Turbo has 685 tensor entries and no safetensors metadata identifying derivation. The runtime reports 28 blocks and a flow model. These facts do not establish identity with official Turbo. Keep low CFG and few-step experiments separate.
+
+The [Triton-Windows version table](https://github.com/triton-lang/triton-windows) pairs PyTorch 2.12 with Triton 3.7. The existing experimental environment has 2.14.1 and 3.8.0.post29, so it cannot isolate the attention backend effect for 2.12.1. [SageAttention 3 build requirements](https://github.com/thu-ml/SageAttention/blob/main/sageattention3_blackwell/setup.py) alone do not validate dispatch on this runtime. [NVIDIA lists Blackwell 12.0 for RTX](https://docs.nvidia.com/deeplearning/tensorrt-rtx/latest/installing-tensorrt-rtx/prerequisites.html). All measured engines here use TensorRT CUDA 13 bindings 10.16.1.11. TensorRT for RTX remains unmeasured.
+
+## Native 01 · first integrated TensorRT test
+
+Run paired_v2.py native01 --daily --profiles TRT_KF HYPERSPEED PNG1 BALANCED --seeds 70300 70302 70301. Analyze with native_report.py .blackwell-runs/v3/native01. The optional node is enabled only in the isolated runner. It requires TensorRT CUDA 13 bindings and libraries in .blackwell-runs/v2/trt-10.16.1. It builds from the resident 23-block RRDB, keys the engine to model and patch identity, and never reads serialized plans. Six tiles must dispatch with no fallback for every valid row. Release the context after every image for this first variant. [Evidence](benchmarks/blackwell/results/v3_native01.json).
+
+| 20/16/10, one face, two eyes | Median end to end | Upscale node | Save node | Device peak MiB |
+|---|---:|---:|---:|---:|
+| BALANCED | 35.960 | 3.274 | 3.034 | 7480 |
+| PNG 1 only | 31.861 | 2.902 | 0.849 | 7629 |
+| TeaCache KF with PNG 1 | 26.108 | 2.896 | 0.846 | 7612 |
+| Same plus TensorRT | 25.676 | 4.213 | 0.737 | 7831 |
+
+- PNG 1 saved 2.123 and 2.247 s in the save node. E0 on both decoded images, each with 48,562,176 RGB values compared, metadata keys intact and prompt checked against its own graph. Files grew from 11.80 to 14.14 MB and 12.34 to 14.67 MB. Other intervals moved, so do not attribute the full delta to compression.
+- TRT_KF is rejected for speed in its initial form. Build 102.30 s, load 1.97 s, total first render 154.84 s. The two warm totals were 26.043 and 25.309 s, but the upscale itself regressed 1.381 and 1.253 s against the same graph with PyTorch. Faster sampling elsewhere cannot establish an upscale improvement. One channel in 70302 changed by two codes, the rest by at most one. This differs from the isolated image. E3.
+- Temperature peaked at 67 °C. Timing order reversed relative to daily01. The pilots reused development seeds. A strict holdout remains outstanding.
+- The [TensorRT execution context documentation](https://docs.nvidia.com/deeplearning/tensorrt/latest/_static/python-api/infer/Core/ExecutionContext.html) and a runtime warning identify possible synchronization on the default stream. TRT_STREAM tests a separate stream with explicit dependencies and a persistent context whose 256-byte aligned workspace is released after GPU completion. Keep this separate from the first trial.

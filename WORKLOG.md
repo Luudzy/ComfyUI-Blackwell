@@ -46,3 +46,7 @@
 - Recovered the completed TensorRT trunk results and verified the numbers against the local file.
 - Ran three isolated servers, one warmup and two measured seeds per profile. All nine PNGs and all 27 refined regions verified. Recorded client, server and file milestones. The two candidate caches change iris details. No promotion.
 - Attached exclusive synchronized stage timing to the optional profiler. Instrumented runs are excluded from paired speed summaries.
+
+### V3 integrated native pilot
+
+Validated 12 complete native01 rows against server logs, metadata, CRC and decode. PNG level 1 reproduced all 97,124,352 measured RGB values across the two seeds. The first integrated TRT path was slower at the upscale node. See HYPERSPEED-V3-REPORT.md. The diagnostic profiler separates nested calls and unassigned cost. Focused Python suite passed 64 tests.
