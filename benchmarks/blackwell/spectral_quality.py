@@ -39,9 +39,16 @@ def review(base, folders, target):
         canonical(control, graph, folder.name)
         if [r["seed"] for r in rows] != [r["seed"] for r in other]:
             raise ValueError("unmatched seeds")
+    render([base, *folders], names, target)
+
+
+def render(sources, names, target):
+    base = sources[0]
+    if len({p.name for p in sources}) != len(sources) or not names:
+        raise ValueError("expected distinct arms and measured images")
     target.mkdir(exist_ok=False)
-    panels = [Image.new("RGB", (316*(len(folders)+1), 604), "#151619") for _ in names]
-    for i, folder in enumerate([base, *folders]):
+    panels = [Image.new("RGB", (316*len(sources), 604), "#151619") for _ in names]
+    for i, folder in enumerate(sources):
         results = {}
         for j, name in enumerate(names):
             path = str(folder / name)

@@ -224,3 +224,18 @@ def test_w8_profiler_dispatch():
     for log, cold in [(line, False), ("", True), (line.replace("cutlass_i8=1", "cutlass_i8=0"), True)]:
         with pytest.raises(ValueError):
             verify_w8_trace(log, cold)
+
+
+def test_schedule_review_only_allows_step_changes():
+    from copy import deepcopy
+    from sampling_review import verify_graph
+
+    reference = workflow(B / "v5-reference.json", "BALANCED")
+    alternate = workflow(B / "v5-reference.json", "BALANCED", steps=(16, 12, 8))
+    verify_graph(reference, deepcopy(alternate))
+    for node, key, value in (("2", "steps", 14), ("2", "cfg", 1), ("44", "denoise", 0.3),
+                             ("24", "bbox_threshold", 0.2), ("40", "format.compression_level", 9)):
+        modified = deepcopy(alternate)
+        modified[node]["inputs"][key] = value
+        with pytest.raises(ValueError):
+            verify_graph(reference, modified)
