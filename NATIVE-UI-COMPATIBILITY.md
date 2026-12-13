@@ -14,12 +14,12 @@ Reference environment uses ComfyUI 0.48.0 and frontend 1.61.17. Implemented mean
 | Search and dynamic node schema | Partial | /object_info catalog and input metadata. No arbitrary JS widgets |
 | Groups, subgraphs, reroutes, notes, model and extension management, mask editor | Compatible via fallback | Preserve serialized properties in native mode |
 | Queue cancellation, reconnect, error recovery | Partial | Targeted job ID and history lookup. Real CPU server verified pending and running cancellation, unrelated job preserved. Disconnection verified on a protocol fixture only |
-| Live preview and memory pressure | Partial | Binary types 1 and 4, latest value, explicit texture release. No automatic VRAM policy yet |
+| Live preview and memory pressure | Partial | Binary types 1 and 4, latest value, eight decodes per second, minimized preview suppression and manual texture release. Automatic VRAM policy pending |
 | Anima Booster, Impact Pack, Impact Subpack, FaceDetailer, EyeDetailer | Partial | Fixed seed and empty wildcard only. Dry-run benchmark graphs reproduced both FaceDetailer instances with separate detectors. Original UI for extension behavior |
 | SaveImageAdvanced, AnimaTeaCache, blackwell_pcache, blackwell_sage3_exp, LoRA and upscale nodes | Partial | API passthrough, native editing and execution require node-specific checks |
 | JS extension execution inside egui | Incompatible | No JS runtime or privileged plugin bridge |
 | Tabbed documents, freehand link creation, minimap, gallery of results, animation parity | Pending | History currently shows one result per entry |
-| Soak, accessibility, DPI and multi-monitor parity | Pending | AccessKit enabled. No accessibility certification |
+| Soak, accessibility, DPI and multi-monitor parity | Partial | Four short CPU client series of 64 jobs. No long-running window test. AccessKit enabled, accessibility unverified |
 
 ## Local custom node inventory
 

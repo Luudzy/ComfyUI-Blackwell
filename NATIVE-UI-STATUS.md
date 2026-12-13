@@ -43,3 +43,7 @@ Use `blackwell-native --port 8188 --probe --workflow input.json --export-api new
 ### Conditioning validation
 
 Ten Rust tests passed. Both API export and submission check the actual output index for paired conditioning through reroutes. One fixture swaps outputs without changing encoder IDs. Another changes static CLIP text in a dual record. The client rejects both. Linked text, wildcard expansion and dynamic prompts cannot be certified by comparing literal text. The full eight-output CPU probe, both cancellation checks and the reconnect, cancel and error protocol tests passed after this change.
+
+### Client soak and preview policy
+
+Eleven tests passed along with Clippy, four transport fault/burst cases and 256 CPU saves in the client comparison. Use `probe_backend.py <backend> --soak` to repeat 64 synthetic jobs with a single debug client. The CLI flag --repeat explicitly submits multiple jobs and is restricted to the enqueue probe. Live preview decoding starts at most eight times per second. The final image uses an independent path. These measurements exclude the wgpu window. No comparison to the browser or WebView2 is implied.
