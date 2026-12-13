@@ -1,0 +1,21 @@
+[package]
+name = "blackwell-native"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+
+[dependencies]
+eframe = { version = "0.31.1", default-features = false, features = ["default_fonts", "wgpu", "accesskit"] }
+futures-util = "0.3"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+png = "0.17"
+reqwest = { version = "0.12", default-features = false, features = ["json", "stream"] }
+rfd = { version = "0.15", default-features = false }
+serde_json = { version = "1", features = ["preserve_order"] }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "sync", "macros", "net"] }
+tokio-tungstenite = "0.26"
+uuid = { version = "1", features = ["v4"] }
+
+[profile.dev]
+debug = 0
