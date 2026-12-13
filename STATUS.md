@@ -1,5 +1,10 @@
 # ComfyUI Blackwell Edition
 
+## V4 · 13 December 2026
+
+See [COMMUNITY-OPTIMIZATION-RESEARCH.md](COMMUNITY-OPTIMIZATION-RESEARCH.md) and [DEVELOPMENT-CHECKPOINT.md](DEVELOPMENT-CHECKPOINT.md). The leading warm pilot was TRT_STREAM at 23.224 s versus its HYPERSPEED control at 24.043 s. Two measured 20/16/10 seeds, a face and both eyes, full PNG. First request 140.484 s. E3 due to iris changes and sample size. No profile promotion. Native release e86f22939 matched both full synthetic ComfyUI PNG controls. The sd.cpp backend remains a separate protocol prototype.
+
+
 ## 2026-12-10 checkpoint
 
 - Windows RTX 5060 SM120, 8,151 MiB WDDM. Measured PCIe 3.0 ×8 bandwidth was
@@ -165,3 +170,7 @@ KV64 keeps a bounded per-sampler text projection cache. First V5 cross-attention
 ## 2026-12-13 · User pause
 
 Checkpoint in DEVELOPMENT-CHECKPOINT.md. The SAM CPU probe verified two combined masks. Full workflow validation is pending. Rust editor d699296db with 17 tests is preserved on experimental/native-ui-rust. No release or live GPU run during this checkpoint.
+
+## V4 resumed · 2026-12-13
+
+User requested community optimization work after the 09:00 pause. Real post01 and spectrum01 sessions completed on the RTX 5060. Each of 33 saved images includes a face and two refined eyes. Review the V4 research ledger for per-seed validation, exclusions and follow-ups. Main and production defaults remain unchanged.

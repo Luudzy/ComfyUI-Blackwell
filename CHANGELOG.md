@@ -2,6 +2,10 @@
 
 ## Unreleased · blackwell-dev · 2026-12-13
 
+- Added isolated primary-sampler Chebyshev prediction, progressive DCT, a single-frame VAE path and a LoRA-aware W8A8 block probe with CUDA trace checks.
+- Verified eye-only SAM reuse and postprocessing against saved full-resolution PNG controls. Added crop and workload reporting, plus a guarded client integration hook.
+- Recorded the V4 community audit, numerical limits and development results. All new inference paths remain opt-in.
+
 - Added explicit daily and reference sampling studies, saved-file timing, crop completion checks and synchronized stage attribution.
 - Added an isolated TensorRT RRDB probe with optional managed workspace and GPU contention detection. Experimental only.
 - Avoided the intermediate int32 tensor when converting CPU images to 8-bit PNG. Compression defaults and metadata rules are unchanged.

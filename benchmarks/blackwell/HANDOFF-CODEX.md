@@ -1,6 +1,21 @@
 # HANDOFF-CODEX — BLACKWELL HYPERSPEED, ROAD TO 10 SECONDS
 
-## User pause · 2026-12-13 09:00 BRT
+## V4 checkpoint · 13 December 2026
+
+User resumed after the pause below. See DEVELOPMENT-CHECKPOINT.md and COMMUNITY-OPTIMIZATION-RESEARCH.md for current evidence. The SAM, BLEND, PNG4, KV64, VAE2D, forecast, DCT, W8A8 and three sampling studies are complete as development screens. The previous plan to run reference01 is historical. Keep each run directory intact. The first two measured seeds do not demonstrate stability or visual equivalence.
+
+Native client work is on experimental/native-ui-rust at e86f22939. The release CLI passed the real complete synthetic Anima fixture including metadata, output SHA-256 and refinements. The optional native inference route is a separate loopback contract prototype. Keep ComfyUI as the default and preserve the original frontend.
+
+Use the existing ownership protocol. This was a direct Codex session. Do not restart the old Claude Goal, claim another process's lock or stop external apps. Keep all model and Portable directories read-only. Validate the current GPU before starting a new experiment. Use only fresh output names.
+
+
+### Latest measurements and next action
+
+The new native03 stream trial completed after the older interrupted native02. With matched crops, HYPERSPEED 24.043 s and TRT_STREAM 23.224 s warm. TRT cold 140.484 s. E3 only. Diagnostic teacher01 scored both forecasts on full trajectories. Last-output hold had lower relative L2 at every scored point, including the protected tail. Do not repeat these trials as new holdouts. Read the end of COMMUNITY-OPTIMIZATION-RESEARCH.md.
+
+First isolate iris changes with fixed reference eye and face boxes from synthetic PNG1, TEA_K and HYPERSPEED on 70301/70302. Measure iris hue, highlight and edge changes under K-only versus K plus face caching on identical crop geometry. Then evaluate unseen seeds 71500 (warmup), 71501 and 71502 after checking those IDs are unused. Separate true detection changes from numerical drift. Keep TRT_STREAM out of the iris test. Its next independent test needs the equivalent PNG1 graph without TeaCache on both arms. Keep sampler and cache studies independent. No job is scheduled.
+
+## Historical pause · 2026-12-13 09:00 BRT
 
 No autonomous restart. Follow the P0 order at the top of DEVELOPMENT-CHECKPOINT.md when resumed. Earlier ordering below is historical. The first action is individual SAM mask verification with new corrected pre-eye samples, before integrating the shared embedding into an isolated GPU run. The CPU replay is recorded in HYPERSPEED-V3-REPORT.md and .blackwell-runs/v3/sam-pause01.log. No timed two-eye GPU result exists.
 

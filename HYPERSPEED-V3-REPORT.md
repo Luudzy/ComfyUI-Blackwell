@@ -172,3 +172,7 @@ Experiment 1f23071b4 uses the installed Impact Pack, SAM ViT-B and eye detector 
 Forward hooks counted calls. Original/shared times for make_sam_mask were 16.797/8.050 s cold and 7.850/7.818 s warm in reversed order. No warm two-eye pair was measured. The inputs were decoded 8-bit PNGs. The checks covered combined masks only. Individual masks, full-precision live inputs, sampling, output fidelity, VRAM, latency and GPU reuse remain unverified. Three targeted tests passed for reuse, invalidation, unsupported inputs, interruption cleanup and model changes.
 
 The prior GPU evidence remains daily01, detail01 and native01. HYPERSPEED stays E3 due to iris changes. Native02 was interrupted before a completed image. BLEND, PNG4, KV64, PROTECTED and TRT_STREAM lack full workflow GPU validation. The 28.92 s user observation included a single eye. No new GPU run or performance claim accompanies this pause.
+
+## V4 follow-up · 2026-12-13
+
+The SAM pause was superseded. See [the community audit and new GPU evidence](COMMUNITY-OPTIMIZATION-RESEARCH.md). Fresh PNG1, BLEND, PNG4, KV64, SAM1, two forecast modes, two DCT scales, individual K caches, VAE2D and one W8A8 projection were exercised at full resolution. No new stable profile or default. The historical medians and the one-eye observation above remain separate.

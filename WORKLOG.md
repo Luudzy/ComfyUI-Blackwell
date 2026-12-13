@@ -79,3 +79,13 @@ Replayed corrected pre-detailer scores and six final images. Confirmed the insta
 ### 2026-12-13 · Pause
 
 Preserved the synchronized Native UI editor and the SAM experiment. Three SAM isolation tests passed. CPU replay 415 and 421 compared final masks exactly. Only the cold case had two eyes. See HYPERSPEED-V3-REPORT.md for limits and DEVELOPMENT-CHECKPOINT.md for the P0 order.
+
+### V4 · isolated study
+
+Implemented per-box SAM validation, an opt-in eye-only patch, raw and pre-head Chebyshev forecasts, DCT scale transitions and a single-frame WanVAE probe. The earlier SAM pause is historical. Separate profiles preserve the PNG1 control and never combine predictors. The first projection trace exposed reversed Kitchen W4A8 codebook and correction arguments in the probe. Keep proj01 as evidence and measure only the failed W4A8 cases again.
+
+### V4 · verification
+
+Real sessions used sequential guarded servers on SM120. The isolated TensorRT independent-stream trial completed with six tiles per job and no fallback. The postprocessor saved 0.924 s median after warmup, with a 104.639 s build. A controlled 30/24/16 versus 20/16/10 screen and separate 16/12/8 session completed. No early release or profile change. See COMMUNITY-OPTIMIZATION-RESEARCH.md for the results and exclusions.
+
+Python regression passed 171 tests with the C++ path enabled. Native UI e86f22939 passed Clippy and 17 tests in each build, the mock contract, the CPU backend probe and two real full PNG submissions via release Rust. Source, graph fixtures, logs and evaluation panels remain local as appropriate.

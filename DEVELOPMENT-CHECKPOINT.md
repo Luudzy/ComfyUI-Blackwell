@@ -1,6 +1,22 @@
 # Development checkpoint
 
-## Paused by user · 2026-12-13 09:00 BRT
+## V4 community research · 13 December 2026
+
+The V4 request supersedes the historical pause below. Read [the evidence ledger](COMMUNITY-OPTIMIZATION-RESEARCH.md) first. Work is isolated on blackwell-dev and experimental/native-ui-rust. No release. Keep main and blackwell-v0.1.2 at 26f92c374. GPU work uses one guarded loopback server. Check owner status, guard, running processes, port, disk and memory again before starting any trial.
+
+* SAM per-box CPU masks and real eye-only reuse verified. Full-resolution BLEND, PNG4, KV64 and SAM1 matched PNG1 pixels across 70301 and 70302. No proven total speedup. Keep these experiments local to the runner.
+* Spectral modes, DCT, separate K caches, VAE2D, W8A8 QKV and three step schedules now have real SM120 evidence. Keep post01, spectrum01, vae01, vae_detail01, qkv01, reference01, short01 and rust_v4_01 under .blackwell-runs/v3. Keep CPU scores, projections and contact sheets in .blackwell-runs/v4. Never publish the raw folders. Avoid repeating these development seeds as holdouts.
+* Native UI e86f22939 built release and matched two full ComfyUI PNGs via the Rust client. Use the separate NATIVE-UI-STATUS.md before testing real frontend round trips. The sd.cpp adapter still needs a real server test.
+* Next work should use previously unseen seeds, paired crop sizes and a second prompt family. Investigate the iris differences of K plus face caching with fixed reference crops, preserve the original thresholds, and keep the 30/24/16 reference. Collect independent evidence before combining predictors or enabling adaptive precision.
+
+
+### Latest measurements and next action
+
+The new native03 stream trial completed after the older interrupted native02. With matched crops, HYPERSPEED 24.043 s and TRT_STREAM 23.224 s warm. TRT cold 140.484 s. E3 only. Diagnostic teacher01 scored both forecasts on full trajectories. Last-output hold had lower relative L2 at every scored point, including the protected tail. Do not repeat these trials as new holdouts. Read the end of COMMUNITY-OPTIMIZATION-RESEARCH.md.
+
+First isolate iris changes with fixed reference eye and face boxes from synthetic PNG1, TEA_K and HYPERSPEED on 70301/70302. Measure iris hue, highlight and edge changes under K-only versus K plus face caching on identical crop geometry. Then evaluate unseen seeds 71500 (warmup), 71501 and 71502 after checking those IDs are unused. Separate true detection changes from numerical drift. Keep TRT_STREAM out of the iris test. Its next independent test needs the equivalent PNG1 graph without TeaCache on both arms. Keep sampler and cache studies independent. No job is scheduled.
+
+## Historical pause · 2026-12-13 09:00 BRT
 
 Resume only on request. The objective remains 10 s experimental at 3328 × 4864, saved PNG with all expected refinements, plus full UI parity. No automatic job or agent restart. Historical ordering below is superseded by this P0 queue. Stable main and blackwell-v0.1.2 remain at 26f92c374.
 

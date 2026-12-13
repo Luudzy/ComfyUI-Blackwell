@@ -1,5 +1,14 @@
 # Roadmap
 
+## V4 priorities · 13 December 2026
+
+1. Compare unseen portraits and fixed eye crops with PNG1 and TeaCache K alone. Preserve the original 30/24/16 and daily 20/16/10 presets. Keep E3 strategies separate. Monitor landmarks, iris hue, highlight shape, edges, saturation and both refinements.
+2. Calibrate the DCT transition on paired full and reduced WanVAE encodes. Estimate per-band energy, fit on development seeds only and hold out a second prompt family. Test stricter forecast tails and adaptive rejection before any combined run.
+3. Check effective LoRA revision changes and peak allocations on the one-layer W8A8 path. Investigate shared activation quantization and ConvRot only if a wider test justifies their costs. Compare graph capture, native allocator and cudaMallocAsync in isolated processes. Keep DynamicVRAM unchanged in controls.
+4. Benchmark TRT_STREAM with a persistent workspace, then evaluate noise-preserving eye batching and per-shape attention. Keep unstable VAE streaming excluded. No defaults change without a complete quality review and repeatable wall-time reduction.
+5. Continue the Rust frontend on its separate branch. Validate a real frontend round trip and benchmark windows against Brave and WebView2. Validate real sd.cpp V5 base loading with Qwen3, WanVAE and the ordered adapter stack before expanding the backend.
+
+
 ## V3 priorities · 2026-12-13
 
 1. Compare reference and daily sampling in one server, then screen individual K, Face and Eye changes. Keep detector counts, crop sizes and incomplete refinements visible.
