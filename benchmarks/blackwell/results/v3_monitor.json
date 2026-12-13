@@ -1,0 +1,123 @@
+ [
+  {
+    "seed": 441,
+    "variant": "base",
+    "face": [
+      0.4528878629207611
+    ],
+    "eye": [
+      0.856229305267334,
+      0.7256351709365845
+    ],
+    "risks": [
+      "face margin"
+    ],
+    "sampler_executed": false
+  },
+  {
+    "seed": 441,
+    "variant": "tcKF",
+    "face": [],
+    "eye": [
+      0.8573009967803955,
+      0.7922483682632446
+    ],
+    "risks": [
+      "face count"
+    ],
+    "sampler_executed": false
+  },
+  {
+    "seed": 441,
+    "variant": "tc20_25",
+    "face": [
+      0.4549798369407654
+    ],
+    "eye": [
+      0.8464052081108093,
+      0.7755500078201294
+    ],
+    "risks": [
+      "face margin"
+    ],
+    "sampler_executed": false
+  },
+  {
+    "seed": 442,
+    "variant": "base",
+    "face": [
+      0.8730068206787109
+    ],
+    "eye": [
+      0.8165447115898132,
+      0.8002827763557434
+    ],
+    "risks": [],
+    "sampler_executed": false
+  },
+  {
+    "seed": 442,
+    "variant": "tcKF",
+    "face": [
+      0.8725025057792664
+    ],
+    "eye": [
+      0.8231808543205261,
+      0.800091564655304
+    ],
+    "risks": [],
+    "sampler_executed": false
+  },
+  {
+    "seed": 442,
+    "variant": "tc20_25",
+    "face": [
+      0.8729276061058044
+    ],
+    "eye": [
+      0.8245419859886169,
+      0.8120250701904297
+    ],
+    "risks": [],
+    "sampler_executed": false
+  },
+  {
+    "seed": 448,
+    "variant": "base",
+    "face": [],
+    "eye": [
+      0.7475952506065369
+    ],
+    "risks": [
+      "face count",
+      "eye count"
+    ],
+    "sampler_executed": false
+  },
+  {
+    "seed": 448,
+    "variant": "tcKF",
+    "face": [],
+    "eye": [
+      0.7809304594993591
+    ],
+    "risks": [
+      "face count",
+      "eye count"
+    ],
+    "sampler_executed": false
+  },
+  {
+    "seed": 448,
+    "variant": "tc20_25",
+    "face": [],
+    "eye": [
+      0.7499958276748657
+    ],
+    "risks": [
+      "face count",
+      "eye count"
+    ],
+    "sampler_executed": false
+  }
+]

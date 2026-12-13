@@ -50,6 +50,7 @@ def remove_kv(graph):
 
 
 def load(folder, *, allow_interrupted=False):
+    require(folder.name != "PROTECTED", "review attempts with protected_pair.py, including retry costs")
     graph = json.loads((folder / "graph.json").read_bytes())
     require(not problems(graph), "conditioning")
     rows = [json.loads(s) for s in (folder / "data.jsonl").read_text().splitlines()]

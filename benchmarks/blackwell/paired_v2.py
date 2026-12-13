@@ -16,6 +16,7 @@ import pynvml as nv
 
 from gpu_guard import Guard
 from paired_report import verify_kv
+import protected_pair
 from recover_dm import check_image, require, verify_sampling
 from run_ws import run
 from sampling_v3 import DAILY, GRID, OPTIONS, REFERENCE, SAMPLERS, configure, plan
@@ -64,7 +65,7 @@ def workflow(source, profile, loras=None, steps=REFERENCE, sampler="euler_ancest
         inputs["model"] = ["text-kv", 0]
     if profile in ("PNG1", "PNG4", "BLEND", "KV64", "TRT_PNG"):
         graph["40"]["inputs"]["format.compression_level"] = 1
-    if profile in ("HYPERSPEED", "TRT_KF", "TRT_STREAM"):
+    if profile in ("HYPERSPEED", "PROTECTED", "TRT_KF", "TRT_STREAM"):
         for target, new, threshold in (("2", "102", 0.20), ("24", "103", 0.25)):
             require(new not in graph, "cache node collision")
             inputs = graph[target]["inputs"]
@@ -74,6 +75,8 @@ def workflow(source, profile, loras=None, steps=REFERENCE, sampler="euler_ancest
                 "start_percent": 0, "end_percent": 1, "cache_device": "cuda"}}
             inputs["model"] = [new, 0]
         graph["40"]["inputs"]["format.compression_level"] = 1
+    if profile == "PROTECTED":
+        protected_pair.monitor_graph(graph)
     for nid in GUARDED.get(profile, ()):
         key = f"guard-{nid}"
         inputs = graph[nid]["inputs"]
@@ -129,13 +132,13 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False, compa
     if profile == "PNG4":
         env["PYTHONPATH"] = str(Path(__file__).resolve().parent)
         env["BLACKWELL_PNG_PROBE"] = "4"
-    if profile in GUARDED or profile in TRT or profile in ("PNG4", "BLEND", "KV64"):
+    if profile in GUARDED or profile in TRT or profile in ("PNG4", "BLEND", "KV64", "PROTECTED"):
         with extra.open("a", encoding="utf-8") as paths:
             paths.write(f"guarded:\n  custom_nodes: {(Path(__file__).parent / 'experimental_nodes').resolve().as_posix()}\n")
-        cmd.append("blackwell_v2")
+        cmd.append("blackwell_detector" if profile == "PROTECTED" else "blackwell_v2")
     if profile == "PORTABLE":
         cmd.append("--windows-standalone-build")
-    if profile in ("BALANCED", "HYPERSPEED", "PNG1", "PNG4", "BLEND", "KV64", *TRT) or profile in GUARDED:
+    if profile in ("BALANCED", "HYPERSPEED", "PROTECTED", "PNG1", "PNG4", "BLEND", "KV64", *TRT) or profile in GUARDED:
         cmd.extend(["--fast", "fp16_accumulation", "--use-ck-attention"])
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 8190))
@@ -157,10 +160,19 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False, compa
         (folder / "system.json").write_text(json.dumps(stats))
         base = graph
         jobs = plan(seeds, compare) if compare else [(None, seed) for seed in seeds]
+        if profile == "PROTECTED":
+            (folder / "seeds.json").write_text(json.dumps(seeds))
+            jobs = [("candidate", s) for s in seeds]
         if compare:
             (folder / "study.json").write_text(json.dumps(dict(option=compare, seeds=seeds)))
         for index, (arm, seed) in enumerate(jobs):
             target = folder
+            if profile == "PROTECTED":
+                if arm == "candidate":
+                    started = time.perf_counter()
+                graph = base if arm == "candidate" else protected_pair.restore(base)
+                target = folder / arm
+                target.mkdir(exist_ok=True)
             if compare:
                 graph = configure(base, compare, arm)
                 target = folder / arm
@@ -196,10 +208,20 @@ async def batch(folder, profile, graph, seeds, portable, instrument=False, compa
             face, eye = verify_sampling(section, graph)
             row = dict(profile=profile, arm=arm, seed=seed, warmup=index == 0, total=total, nodes=times,
                        face=face, eye=eye, trace=trace, instrumented=instrument, sha256=digest, status="success")
+            if profile == "PROTECTED":
+                row["warmup"] = seed == seeds[0]
+                row["regions"] = protected_pair.evidence(section)
+                row["risk"] = protected_pair.risks(row["regions"], row)
+                row["elapsed_checked_s"] = time.perf_counter() - started
+                if arm == "candidate" and row["risk"]:
+                    jobs.insert(index + 1, ("fallback", seed))
             with (folder / "data.jsonl").open("a") as f:
                 print(json.dumps(row), file=f, flush=True)
                 os.fsync(f.fileno())
-            print(profile, seed, round(total, 2), face["refined"], eye["refined"], flush=True)
+            if profile == "PROTECTED":
+                print(profile, seed, arm, "cumulative_s", round(row["elapsed_checked_s"], 2), row["risk"], flush=True)
+            else:
+                print(profile, seed, round(total, 2), face["refined"], eye["refined"], flush=True)
     finally:
         if proc.poll() is None:
             children = proc.children(recursive=True)
@@ -233,6 +255,8 @@ async def run_profiles(args, guard):
                             for x in (p.info["cmdline"] or [])), f"check PID {p.pid} before GPU use")
     require(args.name and args.name not in (".", "..") and Path(args.name).name == args.name, "expected a new run name")
     steps = DAILY if args.daily else tuple(args.steps or REFERENCE)
+    if "PROTECTED" in args.profiles:
+        require(args.daily and not args.instrument and args.sampler == SAMPLERS[0], "use the daily portrait fixture")
     if args.compare:
         require(not args.instrument and args.sampler == SAMPLERS[0] and args.profiles in (["BALANCED"], ["PNG1"]),
                 "screen one uninstrumented BALANCED or PNG1 server at a time")
@@ -268,7 +292,7 @@ if __name__ == "__main__":
     parser.add_argument("--loras", nargs=2, help="LoRA file names at nodes 22 and 55, respectively")
     parser.add_argument("--portable", type=Path, default=Path("F:/ComfyUI_windows_portable"))
     parser.add_argument("--seeds", type=int, nargs="+", required=True, help="first seed is excluded as warmup")
-    parser.add_argument("--profiles", nargs="+", choices=(*PROFILES, *GUARDED, *TRT, "PNG1", "PNG4", "BLEND", "KV64"), default=PROFILES)
+    parser.add_argument("--profiles", nargs="+", choices=(*PROFILES, *GUARDED, *TRT, "PNG1", "PNG4", "BLEND", "KV64", "PROTECTED"), default=PROFILES)
     strategy = parser.add_mutually_exclusive_group()
     strategy.add_argument("--daily", action="store_true", help="experimental 20/16/10, separate from the 30/24/16 reference")
     strategy.add_argument("--steps", type=int, nargs=3, metavar=("K", "FACE", "EYE"))
