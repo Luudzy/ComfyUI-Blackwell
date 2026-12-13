@@ -6,7 +6,7 @@ Levels reported per seed (reference dir vs candidate dir, same file names):
   composition        SSIM of heavily blurred 1/32 thumbnails, mean-colour layout distance, coarse edge-map overlap
   quality_nr         no-reference statistics of the candidate vs the reference: sharpness (Laplacian variance), high-frequency
                      energy, clipped pixels, colourfulness. A ratio near 1 means comparable rendering, not a "same image".
-  refinement         face and eye detector counts / confidences and best-box IoU on both images (ultralytics, CPU)
+  refinement         face and eye counts, confidences, best and one-to-one IoUs (ultralytics, CPU)
   diversity          mean pairwise thumbnail distance inside each set (a candidate must not collapse the variety of the reference)
 Prompt fidelity and style require separate visual review. Do not infer them from these statistics.
 Usage: python perceptual_gate.py <ref_dir> <cand_dir> [glob] [out.json]
@@ -20,6 +20,8 @@ import sys
 import cv2
 import numpy as np
 from skimage.metrics import structural_similarity
+
+from region_pairs import correspond, iou
 
 MODELS = os.environ.get("BBOX_DIR", r"F:/ComfyUI_windows_portable/ComfyUI/models/ultralytics/bbox")
 _det = {}
@@ -61,12 +63,6 @@ def detections(path, name):
     return [(float(c), [float(v) for v in b]) for c, b in zip(res.boxes.conf.tolist(), res.boxes.xyxyn.tolist())]
 
 
-def iou(a, b):
-    x1, y1, x2, y2 = max(a[0], b[0]), max(a[1], b[1]), min(a[2], b[2]), min(a[3], b[3])
-    inter = max(0, x2 - x1) * max(0, y2 - y1)
-    return inter / ((a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter + 1e-9)
-
-
 def best_iou(da, db):
     return max((iou(a[1], b[1]) for a in da for b in db), default=0.0)
 
@@ -84,7 +80,12 @@ def region_stats(ref, cand, boxes):
         lab_a, lab_b = (cv2.cvtColor(img, cv2.COLOR_BGR2LAB) for img in (a, b))
         regions.append({"ref_conf": score, "box": box, "ssim_full": float(structural_similarity(ga, gb)),
                         "mean_abs_chroma_shift": float(cv2.absdiff(lab_a, lab_b)[..., 1:].mean()),
-                        "luma_ref": float(ga.mean()), "luma_candidate": float(gb.mean())})
+                        "luma_ref": float(ga.mean()), "luma_candidate": float(gb.mean()),
+                        "contrast_ref": float(ga.std()), "contrast_candidate": float(gb.std()),
+                        "sharp_ref": float(cv2.Laplacian(ga, cv2.CV_32F).var()),
+                        "sharp_candidate": float(cv2.Laplacian(gb, cv2.CV_32F).var()),
+                        "saturation_ref": float(cv2.cvtColor(a, cv2.COLOR_BGR2HSV)[..., 1].mean()),
+                        "saturation_candidate": float(cv2.cvtColor(b, cv2.COLOR_BGR2HSV)[..., 1].mean())})
     return regions
 
 
@@ -115,7 +116,8 @@ def compare(ref, cand):
     for name in ("face_yolov8m.pt", "eye_yolov8s.pt"):
         da, db = detections(ref, name), detections(cand, name)
         ref_ref[name.split("_")[0]] = {"n_ref": len(da), "n_cand": len(db), "conf_ref": max((d[0] for d in da), default=0), "conf_cand": max((d[0] for d in db), default=0),
-                                       "best_iou": best_iou(da, db), "regions": region_stats(r, c, da)}
+                                       "best_iou": best_iou(da, db), "regions": region_stats(r, c, da),
+                                       "assignment": correspond(da, db, 0.25)}
     out["refinement"] = ref_ref
     return out
 
@@ -138,7 +140,8 @@ def main():
     out = {"images": rows, "diversity_ref": diversity([os.path.join(ref, n) for n in names]), "diversity_cand": diversity([os.path.join(cand, n) for n in names]),
            "prompt_fidelity": "not measured (no vision-language model installed)"}
     if len(sys.argv) > 4:
-        json.dump(out, open(sys.argv[4], "w"), indent=1)
+        with open(sys.argv[4], "x", encoding="utf-8") as file:
+            json.dump(out, file, indent=1)
     for n, r in rows.items():
         if "error" in r:
             print(n, r["error"])
@@ -146,6 +149,10 @@ def main():
         q, comp, rf = r["quality_nr"], r["composition"], r["refinement"]
         print(f"{n} eq={r['pixel_equal']} psnr={r['numeric']['psnr']} ssim={r['numeric']['ssim']:.3f} | comp thumbSSIM={comp['thumb_ssim']:.2f} edgeIoU={comp['edge_iou']:.2f} layout={comp['layout_dist']:.1f}"
               f" | nr sharp={q['sharp']:.2f} hf={q['hf_energy']:.2f} col={q['colorful']:.2f} | face {rf['face']['n_ref']}/{rf['face']['n_cand']} iou={rf['face']['best_iou']:.2f} eye {rf['eye']['n_ref']}/{rf['eye']['n_cand']} iou={rf['eye']['best_iou']:.2f}")
+        for stage in ("face", "eye"):
+            match = rf[stage]["assignment"]
+            print(stage, "worst reference IoU", match["worst_reference_iou"], "missing", match["missing"],
+                  "additional", match["additional"])
     print("diversity ref/cand:", out["diversity_ref"], out["diversity_cand"])
 
 

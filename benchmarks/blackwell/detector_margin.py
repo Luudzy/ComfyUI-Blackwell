@@ -10,6 +10,8 @@ import sys
 from functools import lru_cache
 from ultralytics import YOLO
 
+from region_pairs import correspond
+
 BB = os.environ.get("BBOX_DIR", r"F:/ComfyUI_windows_portable/ComfyUI/models/ultralytics/bbox")
 THRESHOLD = 0.4
 
@@ -34,11 +36,14 @@ def main():
             p91, p92 = os.path.join(d, f"s{s}_n91.png"), os.path.join(d, f"s{s}_n92.png")
             row[tag] = {"face_in": top("face_yolov8m.pt", p91), "eye_in": top("eye_yolov8s.pt", p92)}
             row[tag]["margin_to_040"] = {stage: [c - THRESHOLD for c, _ in boxes] for stage, boxes in row[tag].items()}
+        row["assignment"] = {stage: correspond(row["ref"][stage], row["cand"][stage], THRESHOLD)
+                             for stage in ("face_in", "eye_in")}
         out[s] = row
         fmt = lambda t: f"face {t['face_in'][0][0] if t['face_in'] else 0:.2f} eye {t['eye_in'][0][0] if t['eye_in'] else 0:.2f} (n>=0.4: {sum(c >= THRESHOLD for c, _ in t['eye_in'])})"
         print(s, "REF", fmt(row["ref"]), "| CAND", fmt(row["cand"]))
     if len(sys.argv) > 4:
-        json.dump(out, open(sys.argv[4], "w"), indent=1)
+        with open(sys.argv[4], "x", encoding="utf-8") as file:
+            json.dump(out, file, indent=1)
 
 
 if __name__ == "__main__":
