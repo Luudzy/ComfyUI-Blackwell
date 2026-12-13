@@ -1,0 +1,216 @@
+{
+  "device": {
+    "comfyui_version": "0.48.0",
+    "pytorch_version": "2.12.1+cu130",
+    "max_temp_c": 66,
+    "min_free_ram_mib": 11126,
+    "peak_vram_mib": 7643,
+    "min_free_disk_mib": 44961,
+    "max_monitor_gap_s": 3.001
+  },
+  "runs": {
+    "70300": {
+      "warmup": true,
+      "face": {
+        "detector": "1 face",
+        "refined": 1,
+        "crops": [
+          [
+            832,
+            1216
+          ]
+        ]
+      },
+      "eye": {
+        "detector": "2 eyes",
+        "refined": 2,
+        "crops": [
+          [
+            512,
+            216
+          ],
+          [
+            512,
+            248
+          ]
+        ]
+      },
+      "total_s": 58.80688430000009,
+      "calls": {
+        "CLIP.encode_from_tokens_scheduled": 2,
+        "KSAMPLER.sample": 4,
+        "CFGGuider.sample": 4,
+        "VAE.decode": 4,
+        "inference_bbox": 2,
+        "sam_predict": 3,
+        "combine_masks2": 2,
+        "make_sam_mask": 2,
+        "tensor_resize": 6,
+        "VAE.encode": 3,
+        "ksampler_wrapper": 3,
+        "enhance_detail": 3,
+        "tiled_scale": 1,
+        "_encode_image": 1
+      },
+      "exclusive_s": {
+        "CLIP.encode_from_tokens_scheduled": 1.9516932999995333,
+        "KSAMPLER.sample": 28.145984900000258,
+        "CFGGuider.sample": 0.989813400001367,
+        "VAE.decode": 15.916473199999018,
+        "inference_bbox": 1.5036166000008961,
+        "sam_predict": 0.07418389999838837,
+        "combine_masks2": 0.00345989999914309,
+        "make_sam_mask": 1.2560351000029186,
+        "tensor_resize": 0.0782232000001386,
+        "VAE.encode": 0.49547079999865673,
+        "ksampler_wrapper": 0.025785399999222136,
+        "enhance_detail": 0.18044780000309402,
+        "tiled_scale": 2.871855499999583,
+        "_encode_image": 2.632124300000214
+      },
+      "sampling_s": [
+        13.634256299999834,
+        10.488939400000163,
+        2.155536199999915,
+        1.8672530000003462
+      ],
+      "other_than_sampling_s": 30.660899399999835,
+      "unassigned_s": 2.6817169999976613,
+      "overlapping_gc_between_events_s": 0.042489900000873604
+    },
+    "70301": {
+      "warmup": false,
+      "face": {
+        "detector": "1 face",
+        "refined": 1,
+        "crops": [
+          [
+            832,
+            1216
+          ]
+        ]
+      },
+      "eye": {
+        "detector": "2 eyes",
+        "refined": 2,
+        "crops": [
+          [
+            512,
+            256
+          ],
+          [
+            512,
+            288
+          ]
+        ]
+      },
+      "total_s": 35.15919750000103,
+      "calls": {
+        "KSAMPLER.sample": 4,
+        "CFGGuider.sample": 4,
+        "VAE.decode": 4,
+        "inference_bbox": 2,
+        "sam_predict": 3,
+        "combine_masks2": 2,
+        "make_sam_mask": 2,
+        "tensor_resize": 6,
+        "VAE.encode": 3,
+        "ksampler_wrapper": 3,
+        "enhance_detail": 3,
+        "tiled_scale": 1,
+        "_encode_image": 1
+      },
+      "exclusive_s": {
+        "KSAMPLER.sample": 25.582666100001006,
+        "CFGGuider.sample": 0.580631100001483,
+        "VAE.decode": 0.8114208999977564,
+        "inference_bbox": 0.05044429999907152,
+        "sam_predict": 0.03823560000091675,
+        "combine_masks2": 0.0032828000003064517,
+        "make_sam_mask": 1.1554920999988099,
+        "tensor_resize": 0.07007960000009916,
+        "VAE.encode": 0.4187852000013663,
+        "ksampler_wrapper": 0.02175619999616174,
+        "enhance_detail": 0.21106090000284894,
+        "tiled_scale": 2.7530974999990576,
+        "_encode_image": 2.7577930000006745
+      },
+      "sampling_s": [
+        11.866826699999365,
+        10.018678500000533,
+        2.058729800000947,
+        1.6384311000001617
+      ],
+      "other_than_sampling_s": 9.576531400000022,
+      "unassigned_s": 0.7044522000014695,
+      "overlapping_gc_between_events_s": 0.03138839999883203
+    },
+    "70302": {
+      "warmup": false,
+      "face": {
+        "detector": "1 face",
+        "refined": 1,
+        "crops": [
+          [
+            832,
+            1216
+          ]
+        ]
+      },
+      "eye": {
+        "detector": "2 eyes",
+        "refined": 2,
+        "crops": [
+          [
+            512,
+            232
+          ],
+          [
+            512,
+            168
+          ]
+        ]
+      },
+      "total_s": 34.75720270000056,
+      "calls": {
+        "KSAMPLER.sample": 4,
+        "CFGGuider.sample": 4,
+        "VAE.decode": 4,
+        "inference_bbox": 2,
+        "sam_predict": 3,
+        "combine_masks2": 2,
+        "make_sam_mask": 2,
+        "tensor_resize": 6,
+        "VAE.encode": 3,
+        "ksampler_wrapper": 3,
+        "enhance_detail": 3,
+        "tiled_scale": 1,
+        "_encode_image": 1
+      },
+      "exclusive_s": {
+        "KSAMPLER.sample": 25.104974299998503,
+        "CFGGuider.sample": 0.5749957999996695,
+        "VAE.decode": 0.8000428000013926,
+        "inference_bbox": 0.052438999999139924,
+        "sam_predict": 0.03171680000014021,
+        "combine_masks2": 0.0015388000010716496,
+        "make_sam_mask": 1.151593499998853,
+        "tensor_resize": 0.050563899998451234,
+        "VAE.encode": 0.396805399999721,
+        "ksampler_wrapper": 0.025412799999685376,
+        "enhance_detail": 0.1602112999989913,
+        "tiled_scale": 2.861178099999961,
+        "_encode_image": 2.7973683000000165
+      },
+      "sampling_s": [
+        11.867321799998535,
+        9.476034100000106,
+        2.0105029000005743,
+        1.7511154999992868
+      ],
+      "other_than_sampling_s": 9.652228400002059,
+      "unassigned_s": 0.7483619000049657,
+      "overlapping_gc_between_events_s": 0.02579449999757344
+    }
+  }
+}
